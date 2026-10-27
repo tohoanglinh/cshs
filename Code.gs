@@ -1350,10 +1350,12 @@ function xuatFileTrongTruaChuan(thangStr, maNamHoc) {
     if (sheet1) {
       var c1 = sheet1.copyTo(tempExportSS);
       c1.setName(sheet1.getName());
+      c1.getRange("A7").setValue(tenThangHienThi); // Cập nhật tháng (VD: T9.2026) theo tháng đang xuất
     }
     if (sheet2) {
       var c2 = sheet2.copyTo(tempExportSS);
       c2.setName(sheet2.getName());
+      c2.getRange("A7").setValue(tenThangHienThi); // Cập nhật tháng (VD: T9.2026) theo tháng đang xuất
     }
   } catch (e) {
     Logger.log("Lỗi khi mở/copy file nguồn: " + e.toString());
