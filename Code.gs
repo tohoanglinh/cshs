@@ -1852,8 +1852,67 @@ function xoaMatHangDNVT(maNamHoc, thangSuDung, viTriDong) {
   }
 }
 
-// 4. Xuất Excel/PDF trực tiếp sheet của tháng đang chọn (không cần tạo sheet tạm
-//    vì bản thân sheet tháng đã là phiếu hoàn chỉnh, đúng định dạng in ấn)
+// Tự giãn chiều cao hàng để không mất chữ khi xuất (chỉ TĂNG, không thu nhỏ,
+// để giữ nguyên các hàng trống cố ý cao như chỗ ký tên). Bắt đầu từ dòng tiêu
+// đề bảng nên không đụng tới vùng logo/tiêu đề phía trên.
+function tuDongGianHangDNVT(sheet, ct) {
+  var PAD = 6; // dư thêm (px) vì Excel vẽ chữ to hơn Google Sheets một chút
+  var lastRow = sheet.getLastRow();
+  var lastCol = ct.colGhiChu;
+  var batDau = ct.hangHeader;
+  var soHang = lastRow - batDau + 1;
+  if (soHang < 1) return;
+
+  // Bật xuống dòng cho vùng dữ liệu để autoResize tính đúng
+  var soHangDL = ct.hangTong - 1 - ct.hangHeader;
+  if (soHangDL > 0) {
+    sheet.getRange(ct.hangHeader + 1, ct.colTT, soHangDL, lastCol - ct.colTT + 1).setWrap(true);
+  }
+
+  // Lưu chiều cao cũ, cho Google tự fit, rồi lấy chiều cao mới
+  var cu = [];
+  for (var r = batDau; r <= lastRow; r++) cu.push(sheet.getRowHeight(r));
+  sheet.autoResizeRows(batDau, soHang);
+  SpreadsheetApp.flush();
+  var moi = [];
+  for (var r2 = batDau; r2 <= lastRow; r2++) moi.push(sheet.getRowHeight(r2));
+
+  // autoResizeRows KHÔNG tính ô gộp (merge) -> tự ước lượng cho ô gộp 1 hàng
+  var canThem = {};
+  var vung = sheet.getRange(batDau, 1, soHang, lastCol);
+  vung.getMergedRanges().forEach(function(m) {
+    if (m.getNumRows() !== 1) return;
+    var cell = m.getCell(1, 1);
+    var text = String(cell.getDisplayValue() || "");
+    if (!text) return;
+
+    var fs = cell.getFontSize() || 11;
+    var rong = 0;
+    for (var c = m.getColumn(); c <= m.getLastColumn(); c++) rong += sheet.getColumnWidth(c);
+    rong = Math.max(rong - 8, 20);
+
+    var rongChu = fs * 0.7;   // px trung bình mỗi ký tự (tính dư cho an toàn)
+    var caoDong = fs * 1.65;  // px mỗi dòng
+    var soDong = 0;
+    text.split("\n").forEach(function(p) {
+      soDong += cell.getWrap() ? Math.max(1, Math.ceil(p.length * rongChu / rong)) : 1;
+    });
+
+    var can = soDong * caoDong + 6;
+    var hang = m.getRow();
+    canThem[hang] = Math.max(canThem[hang] || 0, can);
+  });
+
+  // Áp dụng: lấy giá trị lớn nhất giữa chiều cao cũ / mới / ước lượng ô gộp
+  for (var i = 0; i < soHang; i++) {
+    var hang2 = batDau + i;
+    var h = Math.max(cu[i], moi[i] + PAD, canThem[hang2] || 0);
+    sheet.setRowHeight(hang2, Math.ceil(h));
+  }
+  SpreadsheetApp.flush();
+}
+
+// 4. Xuất Excel/PDF trực tiếp sheet của tháng đang chọn
 function xuatFileDNVT(thangSuDung, maNamHoc, dinhDang) {
   try {
     var parts = (thangSuDung || "").split("-");
@@ -1867,13 +1926,23 @@ function xuatFileDNVT(thangSuDung, maNamHoc, dinhDang) {
       return { success: false, message: "Chưa có phiếu đề nghị vật tư của tháng " + thang + "/" + nam + "!" };
     }
 
+    // Giãn hàng cho vừa dữ liệu trước khi xuất (áp dụng cho cả Excel và PDF)
+    var ct = layCauTrucBangDNVT(sheet);
+    tuDongGianHangDNVT(sheet, ct);
+
     var ssId = ss.getId();
     var sheetId = sheet.getSheetId();
     var exportUrl;
 
     if (dinhDang === 'pdf') {
+      // Chỉ in đúng vùng phiếu: từ cột TT đến cột Ghi chú, từ dòng 1 đến dòng cuối
+      // (chỉ số bắt đầu từ 0, điểm cuối không tính)
+      var lastRow = sheet.getLastRow();
       exportUrl = "https://docs.google.com/spreadsheets/d/" + ssId + "/export?format=pdf&gid=" + sheetId +
-        "&size=A4&portrait=true&fitw=true&gridlines=false&printtitle=false";
+        "&size=A4&portrait=true&fitw=true&gridlines=false&printtitle=false&sheetnames=false&pagenum=UNDEFINED" +
+        "&r1=0&c1=" + (ct.colTT - 1) + "&r2=" + lastRow + "&c2=" + ct.colGhiChu +
+        "&top_margin=0.5&bottom_margin=0.5&left_margin=0.4&right_margin=0.4" +
+        "&horizontal_alignment=CENTER&vertical_alignment=TOP";
     } else {
       exportUrl = "https://docs.google.com/spreadsheets/d/" + ssId + "/export?format=xlsx&gid=" + sheetId;
     }
