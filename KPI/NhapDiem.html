@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<base target="_top">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nhập điểm KPI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1b2b27;
+    --muted: #5e6f6a;
+    --line: #d5dfdc;
+    --bg: #eaf0ee;
+    --paper: #ffffff;
+    --brand: #1f5d50;
+    --brand-soft: #e2f0ec;
+    --minus: #b4382e;
+    --plus: #1f5fa8;
+    --focus: #f2b705;
+    font-family: 'Be Vietnam Pro', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font-size: 15px; line-height: 1.45; padding-bottom: 150px;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  /* ---- đầu trang: chọn nhóm, tháng, ngày ---- */
+  .top { background: var(--brand); color: #fff; padding: 14px 16px 16px; }
+  .wrap { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 18px; font-weight: 600; margin: 0 0 12px; }
+  .seg { display: flex; gap: 4px; background: rgba(255,255,255,.16); padding: 3px; border-radius: 10px; }
+  .seg button {
+    flex: 1; border: 0; background: transparent; color: #fff;
+    font-weight: 500; padding: 8px 6px; border-radius: 8px;
+  }
+  .seg button[aria-pressed="true"] { background: #fff; color: var(--brand); }
+  .ctx { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .ctx label { display: block; font-size: 13px; opacity: .9; margin-bottom: 3px; }
+  .ctx select, .ctx input {
+    width: 100%; font: inherit; padding: 9px 10px; border: 0; border-radius: 8px;
+    background: #fff; color: var(--ink);
+  }
+
+  /* ---- các phần nội dung ---- */
+  section { max-width: 640px; margin: 0 auto; padding: 18px 16px; }
+  section + section { border-top: 1px solid var(--line); }
+  h2 { font-size: 15px; font-weight: 600; margin: 0 0 10px; }
+  .hint { color: var(--muted); margin: 0; }
+  .muted { color: var(--muted); }
+
+  /* chọn người */
+  #q {
+    width: 100%; font: inherit; padding: 12px; border: 1px solid var(--line);
+    border-radius: 10px; background: #fff; color: var(--ink);
+  }
+  #plist {
+    list-style: none; margin: 8px 0 0; padding: 0; background: #fff;
+    border: 1px solid var(--line); border-radius: 10px; max-height: 42vh; overflow: auto;
+  }
+  #plist li + li { border-top: 1px solid var(--line); }
+  #plist li button {
+    display: flex; width: 100%; gap: 12px; align-items: baseline; text-align: left;
+    border: 0; background: none; padding: 11px 12px;
+  }
+  #plist li button:hover { background: var(--brand-soft); }
+  #plist .lop { min-width: 44px; color: var(--muted); font-weight: 500; }
+  #plist .empty { padding: 12px; color: var(--muted); }
+  .who {
+    display: flex; justify-content: space-between; gap: 12px; align-items: flex-start;
+    background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+  }
+  .who .nm { font-size: 17px; font-weight: 600; }
+  .who .nm .lop { font-size: 14px; font-weight: 500; color: var(--muted); margin-left: 6px; }
+  .who .nt { color: var(--muted); font-size: 13px; margin-top: 3px; overflow-wrap: anywhere; }
+  .ghost {
+    border: 1px solid var(--line); background: #fff; border-radius: 8px;
+    padding: 6px 10px; font-size: 13px; white-space: nowrap;
+  }
+  .ghost.danger { border-color: var(--minus); color: var(--minus); }
+
+  /* các lỗi / điểm cộng */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chipw {
+    display: inline-flex; align-items: center; border: 1.5px solid var(--line);
+    background: #fff; border-radius: 999px; overflow: hidden;
+  }
+  .chipw.on { border-color: var(--brand); background: var(--brand-soft); }
+  .chip {
+    display: inline-flex; align-items: center; gap: 8px; border: 0; background: transparent;
+    padding: 9px 14px;
+  }
+  .chip .pt { font-size: 13px; font-weight: 600; }
+  .pt.neg, .dchip.neg { color: var(--minus); }
+  .pt.pos, .dchip.pos { color: var(--plus); }
+  .chip .col { font-size: 12px; color: var(--muted); }
+  .step { display: inline-flex; align-items: center; padding-right: 6px; }
+  .step button {
+    width: 30px; height: 30px; border: 0; border-radius: 50%; background: #fff; font-weight: 600;
+  }
+  .step b { min-width: 2.4em; text-align: center; }
+
+  /* mục khác */
+  textarea, .row select, .row input {
+    width: 100%; font: inherit; padding: 10px 12px; border: 1px solid var(--line);
+    border-radius: 10px; background: #fff; color: var(--ink);
+  }
+  textarea { resize: vertical; }
+  .row { display: grid; grid-template-columns: 1.4fr 1fr; gap: 10px; margin-top: 10px; }
+
+  /* nhật ký gần đây */
+  .rec { display: flex; justify-content: space-between; gap: 12px; align-items: center; padding: 10px 0; }
+  .rec + .rec { border-top: 1px solid var(--line); }
+  .rec .rt { overflow-wrap: anywhere; }
+  .rec .rs { color: var(--muted); font-size: 13px; }
+  .rec.undone .rt { text-decoration: line-through; color: var(--muted); }
+  .dchip { font-size: 13px; font-weight: 600; margin-left: 6px; white-space: nowrap; }
+
+  /* thanh dưới: điểm sẽ thay đổi */
+  .bar {
+    position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line);
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  }
+  .bar .in { max-width: 640px; margin: 0 auto; display: flex; gap: 12px; align-items: center; }
+  #sum { flex: 1; min-width: 0; font-size: 14px; }
+  #sum .sn { font-weight: 600; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #sum .dchip { margin: 0 10px 0 0; }
+  #save {
+    border: 0; background: var(--brand); color: #fff; font-weight: 600;
+    padding: 12px 22px; border-radius: 10px;
+  }
+  #save:disabled { background: #b8c7c3; cursor: not-allowed; }
+
+  #toast {
+    position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%);
+    background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 10px;
+    max-width: calc(100% - 32px); font-size: 14px;
+  }
+  #toast.err { background: var(--minus); }
+  .err-msg { color: var(--minus); margin: 0; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .chipw { transition: background-color .12s, border-color .12s; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <h1>Nhập điểm KPI</h1>
+    <div class="seg" id="cats" role="group" aria-label="Nhóm"></div>
+    <div class="ctx">
+      <div><label for="tab">Tab tháng</label><select id="tab"></select></div>
+      <div><label for="date">Ngày xảy ra</label><input id="date" type="date"></div>
+    </div>
+  </div>
+</header>
+
+<section id="s-person">
+  <h2>Người được chấm</h2>
+  <div id="person"><p class="hint">Đang tải danh sách…</p></div>
+</section>
+
+<section id="s-rules" hidden>
+  <h2>Lỗi và điểm cộng</h2>
+  <div id="rules"></div>
+  <p class="hint" style="margin-top:12px;font-size:13px;">Sheet tự tính điểm bằng công thức. Tiêu chí đã bị ghi lỗi thì không được cộng thưởng 1% hay 3%.</p>
+</section>
+
+<section id="s-other" hidden>
+  <h2>Việc khác</h2>
+  <textarea id="otxt" rows="2" placeholder="Ghi chú cho việc chưa có trong danh sách"></textarea>
+  <div class="row">
+    <select id="ocol" aria-label="Cột KPI bị ảnh hưởng"></select>
+    <input id="opts" type="number" step="0.5" inputmode="decimal" placeholder="Điểm, vd -2" aria-label="Điểm cộng hoặc trừ, tính theo %">
+  </div>
+  <p class="hint" style="margin-top:8px;font-size:13px;">Chọn cột và nhập điểm (vd -2 là trừ 2%) thì số này được cộng thêm vào công thức của ô. Chữ ghi ở cột nào thì tiêu chí đó mất thưởng. Không chọn cột thì chữ được ghi vào cột Ghi chú.</p>
+</section>
+
+<section id="s-recent">
+  <h2>Đã nhập gần đây ở tab này</h2>
+  <div id="recent"></div>
+</section>
+
+<div class="bar">
+  <div class="in">
+    <div id="sum"></div>
+    <button id="save" disabled>Lưu điểm</button>
+  </div>
+</div>
+<div id="toast" hidden></div>
+
+<script>
+const $ = s => document.querySelector(s);
+const S = { cat: null, tab: null, ctx: null, person: null, sel: {}, busy: false, q: '' };
+
+function run(fn, ...args) {
+  return new Promise((ok, fail) => {
+    google.script.run
+      .withSuccessHandler(ok)
+      .withFailureHandler(e => fail(new Error(String((e && e.message) || e).replace(/^(Error|Exception):\s*/, ''))))
+      [fn](...args);
+  });
+}
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function fold(s) {
+  return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'd').toLowerCase();
+}
+function pct(x) {
+  const v = Math.round(x * 1000) / 10;
+  return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + '%';
+}
+function today() {
+  const d = new Date();
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 10);
+}
+let toastTimer;
+function toast(msg, isErr) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.className = isErr ? 'err' : '';
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, isErr ? 6000 : 2500);
+}
+
+/* ---------- tải dữ liệu ---------- */
+async function load(cat, tab) {
+  S.busy = true;
+  renderSummary();
+  try {
+    const c = await run('getContext', cat || null, tab || null);
+    S.ctx = c; S.cat = c.cat; S.tab = c.tab;
+    S.person = null; S.sel = {}; S.q = '';
+    fillOther();
+    renderAll();
+  } catch (e) {
+    toast(e.message, true);
+    if (!S.ctx) $('#person').innerHTML = '<p class="err-msg">' + esc(e.message) + '</p>';
+  } finally {
+    S.busy = false;
+    renderSummary();
+  }
+}
+
+/* ---------- hiển thị ---------- */
+function renderAll() {
+  renderTop(); renderPerson(); renderRules(); renderSummary(); renderRecent();
+  $('#s-rules').hidden = !S.person;
+  $('#s-other').hidden = !S.person;
+}
+
+function renderTop() {
+  $('#cats').innerHTML = S.ctx.cats.map(c =>
+    `<button data-cat="${esc(c)}" aria-pressed="${c === S.cat}">${esc(c)}</button>`).join('');
+  $('#tab').innerHTML = S.ctx.tabs.map(t =>
+    `<option value="${esc(t)}"${t === S.tab ? ' selected' : ''}>${esc(t)}</option>`).join('');
+}
+
+function renderPerson() {
+  const box = $('#person');
+  if (S.person) {
+    const p = S.person;
+    const txt = reasonText(p);
+    box.innerHTML =
+      `<div class="who"><div><div class="nm">${esc(p.name)}<span class="lop">${esc(p.lop)}</span></div>` +
+      `<div class="nt">${txt ? 'Đã ghi: ' + esc(txt) : 'Tháng này chưa ghi lỗi nào'}</div></div>` +
+      `<button class="ghost" id="chg">Đổi người</button></div>`;
+    $('#chg').onclick = () => { S.person = null; S.sel = {}; renderAll(); };
+    return;
+  }
+  box.innerHTML = '<input id="q" type="search" placeholder="Gõ tên hoặc lớp để tìm" autocomplete="off"><ul id="plist"></ul>';
+  const q = $('#q');
+  q.value = S.q;
+  q.oninput = () => { S.q = q.value; fillList(); };
+  $('#plist').onclick = e => {
+    const b = e.target.closest('button[data-r]');
+    if (!b) return;
+    S.person = S.ctx.people.filter(p => String(p.row) === b.dataset.r)[0];
+    S.q = ''; S.sel = {};
+    renderAll();
+  };
+  fillList();
+}
+
+function reasonText(p) {
+  const parts = Object.keys(p.reasons || {}).map(k => k + ': ' + p.reasons[k]);
+  if (p.note) parts.push('Ghi chú: ' + p.note);
+  return parts.join('; ');
+}
+function fmtAfter(res) {
+  const parts = (res.after || []).map(a => a.col + ' ' + (Math.round(a.value * 1000) / 10) + '%');
+  if (res.kpi !== null && res.kpi !== undefined) parts.push('KPI ' + (Math.round(res.kpi * 1000) / 10) + '%');
+  return parts.join(', ');
+}
+
+function fillList() {
+  const f = fold(S.q.trim());
+  const rows = S.ctx.people.filter(p => !f || fold(p.name + ' ' + p.lop).includes(f)).slice(0, 80);
+  $('#plist').innerHTML = rows.length
+    ? rows.map(p => `<li><button data-r="${p.row}"><span class="lop">${esc(p.lop)}</span><span>${esc(p.name)}</span></button></li>`).join('')
+    : '<li class="empty">Không có ai khớp với từ khóa.</li>';
+}
+
+function renderRules() {
+  const box = $('#rules');
+  if (!S.person) { box.innerHTML = ''; return; }
+  const rs = S.ctx.rules;
+  if (!rs.length) { box.innerHTML = '<p class="hint">Sheet QuyTac chưa có mục nào.</p>'; return; }
+  box.innerHTML = '<div class="chips">' + rs.map(r => {
+    const on = r.id in S.sel;
+    const tag = r.points
+      ? `<span class="pt ${r.points < 0 ? 'neg' : 'pos'}">${pct(r.points)}</span><span class="col">${esc(r.col)}</span>`
+      : '';
+    const step = (on && r.kind === 'so')
+      ? `<span class="step"><button data-st="-" data-id="${esc(r.id)}" aria-label="Giảm số lượng">−</button><b>${S.sel[r.id]}</b><button data-st="+" data-id="${esc(r.id)}" aria-label="Tăng số lượng">+</button></span>`
+      : '';
+    return `<div class="chipw${on ? ' on' : ''}"><button class="chip" data-id="${esc(r.id)}" aria-pressed="${on}">${esc(r.label)}${tag}</button>${step}</div>`;
+  }).join('') + '</div>';
+}
+
+function fillOther() {
+  $('#ocol').innerHTML = '<option value="">Không tính điểm</option>' +
+    S.ctx.columns.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+  $('#otxt').value = ''; $('#opts').value = '';
+}
+
+function calc() {
+  const d = {}, notes = [];
+  S.ctx.rules.forEach(r => {
+    if (!(r.id in S.sel)) return;
+    const q = r.kind === 'so' ? S.sel[r.id] : 1;
+    if (r.col && r.points) d[r.col] = (d[r.col] || 0) + r.points * q;
+    notes.push(r.note + (q !== 1 ? ' x' + q : ''));
+  });
+  const ot = $('#otxt').value.trim(), op = parseFloat($('#opts').value), oc = $('#ocol').value;
+  if (ot) {
+    notes.push(ot);
+    if (oc && op) d[oc] = (d[oc] || 0) + op / 100;
+  }
+  return { d, notes, count: notes.length };
+}
+
+function renderSummary() {
+  const el = $('#sum'), btn = $('#save');
+  if (!S.ctx || !S.person) {
+    el.innerHTML = '<span class="muted">Chọn người để bắt đầu.</span>';
+    btn.disabled = true;
+    return;
+  }
+  const c = calc();
+  btn.disabled = S.busy || c.count === 0;
+  const chips = Object.keys(c.d).map(k =>
+    `<span class="dchip ${c.d[k] < 0 ? 'neg' : 'pos'}">${esc(k)} ${pct(c.d[k])}</span>`).join('');
+  el.innerHTML = `<div class="sn">${esc(S.person.name)}</div>` +
+    `<div>${c.count ? (chips || '<span class="muted">Chỉ ghi chữ, không có mức trừ</span>') : '<span class="muted">Chưa chọn mục nào</span>'}</div>`;
+}
+
+function renderRecent() {
+  const el = $('#recent'), rs = S.ctx.recent;
+  if (!rs.length) { el.innerHTML = '<p class="hint">Tab này chưa có mục nào được nhập qua form.</p>'; return; }
+  el.innerHTML = rs.map(r => {
+    const undone = r.status !== 'Đã áp dụng';
+    const d = (r.col && r.delta) ? `<span class="dchip ${r.delta < 0 ? 'neg' : 'pos'}">${esc(r.col)} ${pct(r.delta)}</span>` : '';
+    return `<div class="rec${undone ? ' undone' : ''}"><div><div class="rt">${esc(r.text)}${d}</div>` +
+      `<div class="rs">${esc(r.when)}, ${esc(r.lop)} ${esc(r.name)}${undone ? ', đã hủy' : ''}</div></div>` +
+      (undone ? '' : `<button class="ghost" data-undo="${esc(r.id)}">Hủy mục này</button>`) + '</div>';
+  }).join('');
+}
+
+/* ---------- sự kiện ---------- */
+$('#cats').onclick = e => {
+  const b = e.target.closest('[data-cat]');
+  if (b && b.dataset.cat !== S.cat) load(b.dataset.cat, null);
+};
+$('#tab').onchange = e => load(S.cat, e.target.value);
+
+$('#rules').onclick = e => {
+  const st = e.target.closest('[data-st]');
+  if (st) {
+    const id = st.dataset.id;
+    let v = S.sel[id] + (st.dataset.st === '+' ? 1 : -1);
+    if (v < 1) v = 1;
+    S.sel[id] = v;
+    renderRules(); renderSummary();
+    return;
+  }
+  const c = e.target.closest('.chip');
+  if (!c) return;
+  const id = c.dataset.id;
+  const r = S.ctx.rules.filter(x => x.id === id)[0];
+  if (id in S.sel) {
+    delete S.sel[id];
+  } else {
+    if (r.group) S.ctx.rules.forEach(x => { if (x.group === r.group) delete S.sel[x.id]; });
+    S.sel[id] = 1;
+  }
+  renderRules(); renderSummary();
+};
+['#otxt', '#opts', '#ocol'].forEach(s => { $(s).addEventListener('input', renderSummary); });
+
+$('#recent').onclick = async e => {
+  const b = e.target.closest('[data-undo]');
+  if (!b) return;
+  if (!b.dataset.arm) {
+    b.dataset.arm = '1';
+    b.textContent = 'Bấm lại để hủy';
+    b.classList.add('danger');
+    setTimeout(() => {
+      if (b.isConnected) { delete b.dataset.arm; b.textContent = 'Hủy mục này'; b.classList.remove('danger'); }
+    }, 3000);
+    return;
+  }
+  b.disabled = true;
+  try {
+    const res = await run('undoEntry', b.dataset.undo);
+    S.ctx.recent = res.recent;
+    const p = S.ctx.people.filter(x => x.row === res.row)[0];
+    if (p) Object.assign(p, res.person);
+    toast('Đã hủy mục này. Điểm hiện tại: ' + (fmtAfter(res) || 'không đổi'));
+  } catch (err) {
+    toast(err.message, true);
+  }
+  renderAll();
+};
+
+$('#save').onclick = async () => {
+  const c = calc();
+  if (!S.person || !c.count || S.busy) return;
+  const p = S.person;
+  S.busy = true;
+  renderSummary();
+  try {
+    const res = await run('submitEntry', {
+      cat: S.cat, tab: S.tab, row: p.row, name: p.name, lop: p.lop,
+      date: $('#date').value,
+      items: Object.keys(S.sel).map(id => ({ id: id, qty: S.sel[id] })),
+      other: { text: $('#otxt').value, col: $('#ocol').value, points: $('#opts').value },
+    });
+    const i = S.ctx.people.findIndex(x => x.row === p.row);
+    if (i >= 0) Object.assign(S.ctx.people[i], res.person);
+    S.ctx.recent = res.recent;
+    S.person = null; S.sel = {};
+    $('#otxt').value = ''; $('#opts').value = ''; $('#ocol').value = '';
+    toast('Đã lưu cho ' + p.name + '. Điểm mới: ' + (fmtAfter(res) || 'không đổi'));
+  } catch (e) {
+    toast(e.message, true);
+  } finally {
+    S.busy = false;
+    renderAll();
+  }
+};
+
+$('#date').value = today();
+load(null, null);
+</script>
+</body>
+</html>

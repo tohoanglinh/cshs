@@ -1208,6 +1208,28 @@ function xuatFileTrongTruaChuan(thangStr, maNamHoc) {
     });
   }
 
+  // 3b. Sắp xếp người theo "Tổng" (số buổi) từ lớn đến bé.
+  //     Cùng số buổi thì giữ nguyên thứ tự xuất hiện ban đầu.
+  var thuTuGoc = {};
+  thuTuHienThi.forEach(function(hoTen, i) { thuTuGoc[hoTen] = i; });
+
+  function demSoBuoiNguoi(hoTen) {
+    var theoNgay = mapNguoi[hoTen].theoNgay;
+    var dem = 0;
+    danhSachNgayLamViec.forEach(function(nv) {
+      if (theoNgay[nv.ngay]) dem++;
+    });
+    return dem;
+  }
+
+  var soBuoiMap = {};
+  thuTuHienThi.forEach(function(hoTen) { soBuoiMap[hoTen] = demSoBuoiNguoi(hoTen); });
+
+  thuTuHienThi.sort(function(a, b) {
+    if (soBuoiMap[b] !== soBuoiMap[a]) return soBuoiMap[b] - soBuoiMap[a];
+    return thuTuGoc[a] - thuTuGoc[b];
+  });
+
   // 4. Tạo Sheet tạm & đặt tên file xuất
   var tenThangHienThi = "T" + thang + "." + nam;
   var baseFileName = "ChamCong_TrongTrua_" + tenThangHienThi;
