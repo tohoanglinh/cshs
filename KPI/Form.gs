@@ -1,19 +1,26 @@
 /**
- * Form nhập điểm KPI (bản 2: điểm tính bằng công thức)
+ * Form nhập điểm KPI (bản 3: điểm tính bằng công thức, mức trừ nằm trong tab QuyTac)
  * ============================================================
  * Dùng chung project với KPI_code.gs (dùng lại CONFIGS, DATA_START_ROW, DATA_MONTH_CELL).
  *
- * Cách hoạt động:
- *  - Tab "Chuan" trong mỗi file DanhSach_...: điểm nền của từng người (số thường, KHÔNG công thức).
- *  - Sheet "QuyTac" (trong KPI_Control): mỗi lỗi trừ bao nhiêu, thuộc tiêu chí nào.
- *  - Tạo tab tháng mới: nhân bản Chuan, rồi ghi CÔNG THỨC vào các ô điểm có cột lý do:
- *        điểm = nền + (thưởng nếu cột lý do trống) + tổng mức trừ của các lỗi ghi trong cột lý do
- *    Thưởng = ô D1 (1%), hoặc ô E1 (3%) nếu cột "Ghi chú" có chữ "văn nghệ".
- *    Tiêu chí đã bị ghi lỗi thì KHÔNG được thưởng.
- *  - Form chỉ ghi chữ (lý do) vào đúng cột lý do của tiêu chí; công thức tự ra điểm.
- *    Gõ tay vào cột lý do cũng ra điểm đúng, miễn gõ đúng chữ trong QuyTac.
- *  - Mục "Khác" có điểm: cộng thêm số điểm đó vào công thức của ô (hủy được).
- *  - NhatKy: mỗi lần Lưu thêm dòng; nút Hủy gỡ chữ lý do (và điểm thêm nếu có).
+ * Mỗi file DanhSach_... có 2 tab đặc biệt:
+ *  - "Chuan":  điểm nền của từng người (số thường, KHÔNG công thức).
+ *  - "QuyTac": bảng mức trừ. Công thức điểm trong các tab tháng đọc thẳng số ở cột Điểm,
+ *              nên sửa số ở đây là điểm tự đổi. Bảng nhỏ bên phải (cột K:M) cho biết tiêu chí nào
+ *              được thưởng và tiêu chí nào có công thức.
+ *
+ * Công thức điểm của một tiêu chí:
+ *    điểm = nền + (thưởng nếu tiêu chí không bị lỗi) + số lần lỗi x mức trừ
+ *  Thưởng = ô D1 (1%) của tab, hoặc ô E1 (3%) nếu cột "Ghi chú" có chữ "văn nghệ" hoặc "giải".
+ *
+ * Hai kiểu cột lý do (tự nhận theo tiêu đề dòng 2):
+ *  - Nvien: mỗi tiêu chí một cột lý do (tiêu đề lặp lại sau cột KPI).
+ *  - NT/TT: một cột chung tên "Các lỗi" chứa mọi lý do.
+ *
+ * Form chỉ ghi chữ lý do; công thức tự ra điểm. Gõ tay đúng chữ trong QuyTac cũng ra điểm đúng.
+ * Mục "Khác" có điểm: cộng thêm điểm đó vào công thức của ô (hủy được).
+ * Mỗi lần Lưu thêm 1 dòng vào NhatKy (trong KPI_Control); nút Hủy gỡ chữ lý do (và điểm thêm).
+ * Chốt tab: đổi công thức điểm thành số để tháng đã xong không bị đổi khi sửa QuyTac.
  */
 
 // ============ CẤU HÌNH ============
@@ -22,15 +29,21 @@ const CONTROL_SHEET_ID = '';      // để trống nếu script gắn trong KPI_
 const FORM_URL = 'https://script.google.com/a/macros/ngoisaohanoi.edu.vn/s/AKfycbxZtxQofwAvShWbGHH7v8m_WvkwSCFT49ELdWGk4QTs/dev';              // dán link /dev (Triển khai > Thử nghiệm triển khai) để menu mở link này; để trống thì dùng link /exec
 const HEADER_ROW = 2;             // dòng tiêu đề trong tab tháng (HoTen, Lop, A_KPI1...)
 const BASE_TAB = 'Chuan';         // tab mẫu: điểm nền từng người
-const RULES_SHEET = 'QuyTac';
-const LOG_SHEET = 'NhatKy';
+const RULES_SHEET = 'QuyTac';     // tab mức trừ, nằm trong từng file DanhSach_...
+const LOG_SHEET = 'NhatKy';       // nhật ký, nằm trong KPI_Control
 const STATUS_OK = 'Đã áp dụng';
 const STATUS_UNDONE = 'Đã hủy';
 const TAB_PATTERN = /^(\d{1,2})[.\-](\d{2})$/;   // tab tháng dạng 11.26 hoặc 11-26
 
-const BONUS_NOTE_KEYWORD = 'văn nghệ';   // cột Ghi chú có chữ này => thưởng cấp 2 (ô E1), không có => cấp 1 (ô D1)
+const BONUS_NOTE_KEYWORDS = ['văn nghệ', 'giải'];   // cột Ghi chú có một trong các chữ này => thưởng cấp 2 (ô E1), không có => cấp 1 (ô D1)
 const BONUS_CELL_1 = '$D$1';
 const BONUS_CELL_2 = '$E$1';
+
+// Bố cục tab QuyTac: A Mã | B Tên hiển thị | C Cột KPI | D Điểm | E Kiểu | F Chọn một | G Chữ ghi vào sheet | H Hiện | I Ghi chú
+// Bảng tiêu chí bên phải: K Tiêu chí | L Được thưởng | M Có công thức
+const RULE_COLS = 9;
+const POINTS_COL_LETTER = 'D';
+const CRIT_FIRST_COL = 11;
 
 // ============ WEB APP ============
 
@@ -66,70 +79,116 @@ function controlSS_() {
 
 function setupForm() {
   const ui = SpreadsheetApp.getUi();
-  const ss = controlSS_();
-  const made = [];
+  const report = [];
 
-  let sh = ss.getSheetByName(RULES_SHEET);
-  let write = false;
-  if (!sh) {
-    sh = ss.insertSheet(RULES_SHEET);
-    write = true;
-  } else if (sh.getLastRow() < 2) {
-    write = true;                               // tạo dở lần trước (chỉ có tiêu đề)
-  } else {
-    const ans = ui.alert('QuyTac đã có dữ liệu',
-      'Ghi đè toàn bộ QuyTac bằng bộ mẫu mới (mức trừ suy từ dữ liệu tháng 9-10)?\nDữ liệu hiện tại trong QuyTac sẽ mất.',
-      ui.ButtonSet.YES_NO);
-    write = ans === ui.Button.YES;
-    if (write) sh.clear();
-  }
-
-  if (write) {
-    const head = ['Nhóm', 'Mã', 'Tên hiển thị', 'Cột KPI', 'Điểm', 'Kiểu', 'Chọn một', 'Ghi chú hiển thị', 'Hiện', 'Ghi chú của bạn'];
-    const chk = 'Mức trừ suy từ dữ liệu tháng 9-10, hãy kiểm tra lại';
-    const rows = [
-      ['ALL', 'c_duoi3',   '<3c',                           'A_KPI1',  -0.02, 'tick', 'c',    '<3c',                           true, chk],
-      ['ALL', 'c_tren3',   '>3c',                           'A_KPI1',  -0.04, 'tick', 'c',    '>3c',                           true, chk],
-      ['ALL', 'ngu',       'Ngủ (số lần)',                  'A_KPI2',  -0.02, 'so',   '',     'ngủ',                           true, 'Kiểu "so": nhập số lần, ghi thành 1ngủ, 2ngủ... Mỗi lần trừ mức ở cột Điểm'],
-      ['ALL', 'dep',       'Dép',                           'A_KPI3',  -0.02, 'tick', '',     'dép',                           true, chk],
-      ['ALL', 'bao_com',   'Báo cơm muộn',                  'A_KPI3',  -0.02, 'tick', '',     'báo cơm muộn',                  true, chk],
-      ['ALL', 'truc_muon', 'Trực muộn',                     'A_KPI4',  -0.02, 'tick', '',     'trực muộn',                     true, chk],
-      ['ALL', 'k_truc',    'Không trực cổng',               'A_KPI4',  -0.02, 'tick', '',     'không trực cổng',               true, chk],
-      ['ALL', 'q_truc',    'Quên trực cổng',                'A_KPI4',  -0.02, 'tick', '',     'quên trực cổng',                true, chk],
-      ['ALL', 'ql_lop',    'Quản lý lớp chưa tốt',          'A_KPI4',  -0.02, 'tick', '',     'quản lý lớp chưa tốt',          true, chk],
-      ['ALL', 've_sinh',   'Vệ sinh',                       'A_KPI5',  -0.02, 'tick', '',     'vệ sinh',                       true, 'Chưa có dữ liệu để suy ra mức trừ, hãy điền đúng'],
-      ['ALL', 'nghi_nua',  'Nghỉ 1/2 ngày',                 'B_KPI5',  -0.05, 'tick', 'nghi', 'nghỉ 1/2',                      true, chk],
-      ['ALL', 'nghi_1',    'Nghỉ 1 ngày',                   'B_KPI5',  -0.10, 'tick', 'nghi', 'nghỉ 1',                        true, chk],
-      ['ALL', 'di_muon',   'Đi muộn',                       'B_KPI5',  -0.02, 'tick', '',     'đi muộn',                       true, chk],
-      ['ALL', 'q_the',     'Quên đeo thẻ',                  'B_KPI8',  -0.04, 'tick', '',     'quên đeo thẻ',                  true, chk],
-      ['ALL', 'trang_phuc','Trang phục',                    'B_KPI8',  -0.04, 'tick', '',     'trang phục',                    true, chk],
-      ['ALL', 'van_nghe',  'Tham gia văn nghệ biểu diễn',   'Ghi chú', 0,     'tick', '',     'Tham gia văn nghệ biểu diễn',   true, 'Ghi vào cột Ghi chú; có chữ "văn nghệ" thì thưởng 3% (ô E1) thay vì 1% (ô D1)'],
-      ['ALL', 'giai_td',   'Giải tđ',                       'Ghi chú', 0,     'tick', '',     'giải tđ',                       true, 'Chưa rõ ảnh hưởng điểm, hiện chỉ ghi chú'],
-      ['ALL', 'q_hinh',    'Quên báo hình ảnh',             'Ghi chú', 0,     'tick', '',     'quên báo hình ảnh',             true, 'Chưa rõ ảnh hưởng điểm, hiện chỉ ghi chú'],
-    ];
-    sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
-    sh.getRange(2, 1, rows.length, head.length).setValues(rows);
-    sh.getRange('E2:E300').setNumberFormat('0.0%');
-    sh.getRange('F2:F300').setDataValidation(
-      SpreadsheetApp.newDataValidation().requireValueInList(['tick', 'so'], true).build());
-    sh.getRange('I2:I300').insertCheckboxes();
-    sh.getRange(2, 9, rows.length, 1).setValue(true);
-    sh.setFrozenRows(1);
-    sh.setColumnWidth(3, 190);
-    sh.setColumnWidth(8, 190);
-    sh.setColumnWidth(10, 480);
-    made.push(RULES_SHEET);
-  }
-
-  if (!ss.getSheetByName(LOG_SHEET)) {
+  if (!controlSS_().getSheetByName(LOG_SHEET)) {
     logSheet_();
-    made.push(LOG_SHEET);
+    report.push('KPI_Control: đã tạo ' + LOG_SHEET);
   }
+  Object.keys(CONFIGS).forEach(cat => {
+    try {
+      const ss = SpreadsheetApp.openById(CONFIGS[cat].dataId);
+      let sh = ss.getSheetByName(RULES_SHEET);
+      if (sh && sh.getLastRow() >= 2) { report.push(cat + ': đã có tab ' + RULES_SHEET + ', giữ nguyên'); return; }
+      if (!sh) sh = ss.insertSheet(RULES_SHEET);
+      writeRulesSheet_(ss, sh, cat);
+      report.push(cat + ': đã tạo tab ' + RULES_SHEET + ' (mức trừ mẫu, hãy kiểm tra lại)');
+    } catch (e) {
+      report.push(cat + ': LỖI ' + e.message);
+    }
+  });
+  ui.alert('Kết quả\n\n' + report.join('\n') +
+    '\n\nMở tab QuyTac trong từng file DanhSach để chỉnh mức trừ ở cột Điểm. Đừng sắp xếp lại các dòng của bảng. ' +
+    'Muốn thêm lỗi mới hay đổi chữ ghi vào sheet thì sửa xong chạy KPI > Áp lại công thức điểm.');
+}
 
-  ui.alert(made.length
-    ? 'Đã tạo hoặc cập nhật: ' + made.join(', ') + '.\n\nMở QuyTac để kiểm tra mức trừ. Cột "Ghi chú hiển thị" là chữ sẽ ghi vào sheet, ' +
-      'và là chữ công thức tìm để tính điểm, nên đừng sửa tùy tiện sau khi đã nhập dữ liệu.'
-    : 'QuyTac và NhatKy đã có sẵn, không đổi gì.');
+function seedRules_(cat) {
+  const chk = 'Mức trừ suy từ dữ liệu tháng 9-10, hãy kiểm tra lại';
+  const dep = cat === 'Nvien'
+    ? ['dep', 'Dép', 'A_KPI3', -0.02, 'tick', '', 'dép', true, chk]
+    : ['dep', 'Dép (số lần)', 'A_KPI3', -0.02, 'so', '', 'dep', true, 'Nhóm này ghi dạng 1dep, 2dep. ' + chk];
+  return [
+    ['c_duoi3',   '<3c',                         'A_KPI1', -0.02, 'tick', 'c',    '<3c',                         true, chk],
+    ['c_tren3',   '>3c',                         'A_KPI1', -0.04, 'tick', 'c',    '>3c',                         true, chk],
+    ['ngu',       'Ngủ (số lần)',                'A_KPI2', -0.02, 'so',   '',     'ngủ',                         true, 'Ghi thành 1ngủ, 2ngủ... Mỗi lần trừ mức ở cột Điểm'],
+    dep,
+    ['bao_com',   'Báo cơm muộn',                'A_KPI3', -0.02, 'tick', '',     'báo cơm muộn',                true, chk],
+    ['truc_muon', 'Trực muộn',                   'A_KPI4', -0.02, 'tick', '',     'trực muộn',                   true, chk],
+    ['k_truc',    'Không trực cổng',             'A_KPI4', -0.02, 'tick', '',     'không trực cổng',             true, chk],
+    ['q_truc',    'Quên trực cổng',              'A_KPI4', -0.02, 'tick', '',     'quên trực cổng',              true, chk],
+    ['ql_lop',    'Quản lý lớp chưa tốt',        'A_KPI4', -0.02, 'tick', '',     'quản lý lớp chưa tốt',        true, chk],
+    ['ve_sinh',   'Vệ sinh',                     'A_KPI5', -0.02, 'tick', '',     'vệ sinh',                     true, 'Chưa có dữ liệu để suy ra mức trừ, hãy điền đúng'],
+    ['nghi_nua',  'Nghỉ 1/2 ngày',               'B_KPI5', -0.05, 'tick', 'nghi', 'nghỉ 1/2',                    true, chk],
+    ['nghi_1',    'Nghỉ 1 ngày',                 'B_KPI5', -0.10, 'tick', 'nghi', 'nghỉ 1',                      true, chk],
+    ['di_muon',   'Đi muộn',                     'B_KPI5', -0.02, 'tick', '',     'đi muộn',                     true, chk],
+    ['q_the',     'Quên đeo thẻ',                'B_KPI8', -0.04, 'tick', '',     'quên đeo thẻ',                true, chk],
+    ['trang_phuc','Trang phục',                  'B_KPI8', -0.04, 'tick', '',     'trang phục',                  true, chk],
+    ['van_nghe',  'Tham gia văn nghệ biểu diễn', 'Ghi chú', 0,    'tick', '',     'Tham gia văn nghệ biểu diễn', true, 'Ghi vào cột Ghi chú; Ghi chú có chữ "văn nghệ" hoặc "giải" thì thưởng 3% (ô E1) thay vì 1% (ô D1)'],
+    ['giai_td',   'Giải tđ',                     'Ghi chú', 0,    'tick', '',     'giải tđ',                     true, 'Ghi vào cột Ghi chú, có chữ "giải" nên thưởng 3%. Thêm dòng mới nếu có loại giải khác, chữ ghi phải có chữ "giải"'],
+    ['giai_tdtt', 'Giải tđtt',                   'Ghi chú', 0,    'tick', '',     'giải tđtt',                   true, 'Như trên'],
+    ['giai_tdbd', 'Giải tđbđ',                   'Ghi chú', 0,    'tick', '',     'giải tđbđ',                   true, 'Như trên'],
+    ['q_hinh',    'Quên báo hình ảnh',           'Ghi chú', 0,    'tick', '',     'quên báo hình ảnh',           true, 'Chưa rõ ảnh hưởng điểm, hiện chỉ ghi chú'],
+  ];
+}
+
+function latestMonthTab_(ss) {
+  const names = ss.getSheets().map(x => x.getName()).filter(n => TAB_PATTERN.test(n)).sort((a, b) => tabKey_(b) - tabKey_(a));
+  return names[0] || '';
+}
+
+function writeRulesSheet_(ss, sh, cat) {
+  const head = ['Mã', 'Tên hiển thị', 'Cột KPI', 'Điểm', 'Kiểu', 'Chọn một', 'Chữ ghi vào sheet', 'Hiện', 'Ghi chú của bạn'];
+  const rows = seedRules_(cat);
+  sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
+  sh.getRange(2, 1, rows.length, head.length).setValues(rows);
+  sh.getRange('D2:D300').setNumberFormat('0.0%');
+  sh.getRange('E2:E300').setDataValidation(
+    SpreadsheetApp.newDataValidation().requireValueInList(['tick', 'so'], true).build());
+  sh.getRange('H2:H300').insertCheckboxes();
+  sh.getRange(2, 8, rows.length, 1).setValue(true);
+  sh.getRange('D1').setNote('Sửa số ở cột này: điểm trong các tab tháng dùng công thức sẽ tự cập nhật. ' +
+    'Muốn thêm lỗi mới hoặc đổi chữ ghi vào sheet: sửa xong chạy KPI > Áp lại công thức điểm. Đừng sắp xếp lại các dòng.');
+
+  // Bảng tiêu chí: lấy tiêu đề điểm từ Chuan (hoặc tab tháng mới nhất)
+  let headers = [];
+  try {
+    const src = ss.getSheetByName(BASE_TAB) ? BASE_TAB : latestMonthTab_(ss);
+    if (src) headers = readTab_(ss, src).scoreHeaders;
+  } catch (e) { headers = []; }
+  const crit = headers.map(h => {
+    const d = defaultCriterion_(h, rows.map(r => ({ col: r[2], points: r[3] })));
+    return [h, d.thuong, d.congThuc];
+  });
+  sh.getRange(1, CRIT_FIRST_COL, 1, 3).setValues([['Tiêu chí', 'Được thưởng 1-3%', 'Có công thức']]).setFontWeight('bold');
+  if (crit.length) {
+    sh.getRange(2, CRIT_FIRST_COL, crit.length, 3).setValues(crit);
+    sh.getRange(2, CRIT_FIRST_COL + 1, crit.length, 2).insertCheckboxes();
+    sh.getRange(2, CRIT_FIRST_COL + 1, crit.length, 2).setValues(crit.map(c => [c[1], c[2]]));
+  }
+  sh.setFrozenRows(1);
+  sh.setColumnWidth(2, 190);
+  sh.setColumnWidth(7, 190);
+  sh.setColumnWidth(9, 420);
+}
+
+function defaultCriterion_(h, rules) {
+  const thuong = /^A_/.test(h) && h !== 'A_KPI6';
+  return { thuong: thuong, congThuc: thuong || rules.some(r => r.col === h && r.points) };
+}
+
+/** Đọc bảng tiêu chí (K:M) trong QuyTac; tiêu chí chưa có dòng thì dùng mặc định. */
+function readCriteria_(ss, scoreHeaders, rules) {
+  const sh = ss.getSheetByName(RULES_SHEET);
+  const cfg = {};
+  if (sh && sh.getLastRow() >= 2) {
+    sh.getRange(2, CRIT_FIRST_COL, sh.getLastRow() - 1, 3).getValues().forEach(r => {
+      const h = String(r[0]).trim();
+      if (h) cfg[h] = { thuong: r[1] === true, congThuc: r[2] === true };
+    });
+  }
+  const out = {};
+  scoreHeaders.forEach(h => { out[h] = cfg[h] || defaultCriterion_(h, rules); });
+  return out;
 }
 
 function logSheet_() {
@@ -170,7 +229,7 @@ function getContext(cat, tab) {
     tab: useTab,
     columns: t.scoreHeaders,
     people: t.people,
-    rules: getRules_(cat),
+    rules: getRules_(cat, ss),
     recent: getRecent_(cat, useTab, 12),
   };
 }
@@ -180,10 +239,17 @@ function tabKey_(name) {
   return Number(m[2]) * 100 + Number(m[1]);
 }
 
+function norm_(h) {
+  return String(h).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
+    .toLowerCase().replace(/\s+/g, '');
+}
+
 /**
  * Đọc cấu trúc tab theo tiêu đề dòng 2.
- * Tiêu đề A_KPI1... xuất hiện 2 lần: lần đầu (trước cột KPI) là ô ĐIỂM,
- * lần sau (sau cột KPI) là ô LÝ DO của tiêu chí đó.
+ * Cột điểm: A_KPI1... xuất hiện đầu tiên (trước cột KPI).
+ * Cột lý do có 2 kiểu:
+ *   - mỗi tiêu chí một cột (Nvien): tiêu đề A_KPI1... lặp lại SAU cột KPI  -> reasonCol
+ *   - một cột chung tên "Các lỗi" (NT, TT)                                  -> allReasonCol
  */
 function readTab_(ss, tabName) {
   const sh = ss.getSheetByName(tabName);
@@ -195,7 +261,7 @@ function readTab_(ss, tabName) {
   if (kpiIdx < 0) throw new Error('Tab "' + tabName + '" không có cột "KPI" ở dòng ' + HEADER_ROW + '.');
 
   const scoreCol = {}, reasonCol = {}, scoreHeaders = [];
-  let noteCol = 0;
+  let noteCol = 0, allReasonCol = 0;
   headers.forEach((h, i) => {
     if (/^[AB]_KPI\d+$/.test(h)) {
       if (i < kpiIdx) {
@@ -203,9 +269,10 @@ function readTab_(ss, tabName) {
       } else if (!reasonCol[h]) {
         reasonCol[h] = i + 1;
       }
-    } else if (i > kpiIdx && !noteCol) {
-      const k = h.toLowerCase().replace(/\s+/g, '');
-      if (k === 'ghichú' || k === 'ghichu') noteCol = i + 1;
+    } else if (i > kpiIdx) {
+      const k = norm_(h);
+      if (k === 'ghichu' && !noteCol) noteCol = i + 1;
+      if (k === 'cacloi' && !allReasonCol) allReasonCol = i + 1;
     }
   });
 
@@ -220,6 +287,10 @@ function readTab_(ss, tabName) {
         const v = String(r[reasonCol[h] - 1] || '').trim();
         if (v) reasons[h] = v;
       });
+      if (allReasonCol) {
+        const v = String(r[allReasonCol - 1] || '').trim();
+        if (v) reasons[headers[allReasonCol - 1]] = v;
+      }
       people.push({
         row: DATA_START_ROW + i,
         name: String(r[0]).trim(),
@@ -230,30 +301,30 @@ function readTab_(ss, tabName) {
     });
   }
   return { sh: sh, headers: headers, kpiCol: kpiIdx + 1, scoreCol: scoreCol, reasonCol: reasonCol,
-           scoreHeaders: scoreHeaders, noteCol: noteCol, people: people };
+           allReasonCol: allReasonCol, scoreHeaders: scoreHeaders, noteCol: noteCol, people: people };
 }
 
-function getRules_(cat) {
-  const sh = controlSS_().getSheetByName(RULES_SHEET);
-  if (!sh) throw new Error('Chưa có sheet "QuyTac". Vào menu KPI > Cài đặt form để tạo.');
+function getRules_(cat, ssOpt) {
+  const ss = ssOpt || SpreadsheetApp.openById(CONFIGS[cat].dataId);
+  const sh = ss.getSheetByName(RULES_SHEET);
+  if (!sh) throw new Error('File DanhSach_' + cat + ' chưa có tab "' + RULES_SHEET + '". Vào menu KPI > Cài đặt form để tạo.');
   const last = sh.getLastRow();
   if (last < 2) return [];
-  const vals = sh.getRange(2, 1, last - 1, 9).getValues();
+  const vals = sh.getRange(2, 1, last - 1, 8).getValues();
   const out = [];
-  vals.forEach(r => {
-    const grp = String(r[0]).trim();
-    const id = String(r[1]).trim();
-    if (!id || r[8] === false) return;
-    if (grp && grp.toUpperCase() !== 'ALL' && grp !== cat) return;
-    const label = String(r[2]).trim() || id;
+  vals.forEach((r, i) => {
+    const id = String(r[0]).trim();
+    if (!id || r[7] === false) return;
+    const label = String(r[1]).trim() || id;
     out.push({
       id: id,
+      row: i + 2,                       // dòng trong tab QuyTac, công thức tham chiếu ô Điểm ở dòng này
       label: label,
-      col: String(r[3]).trim(),
-      points: Number(r[4]) || 0,
-      kind: String(r[5]).trim() === 'so' ? 'so' : 'tick',
-      group: String(r[6]).trim(),
-      note: String(r[7]).trim() || label,
+      col: String(r[2]).trim(),
+      points: Number(r[3]) || 0,
+      kind: String(r[4]).trim() === 'so' ? 'so' : 'tick',
+      group: String(r[5]).trim(),
+      note: String(r[6]).trim() || label,
     });
   });
   return out;
@@ -290,6 +361,66 @@ function round_(x) { return Math.round(x * 1e6) / 1e6; }
 function fmtQty_(q) { return String(Math.round(q * 100) / 100); }
 function regexEscape_(s) { return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 function fStr_(s) { return '"' + String(s).replace(/"/g, '""') + '"'; }
+
+/**
+ * Công thức ghi bằng script phải theo kiểu dấu của file: file vi_VN (và nhiều ngôn ngữ khác) dùng ";" ngăn đối số
+ * và "," thập phân; file en_US dùng "," và ".". Mọi công thức trong code này được soạn theo kiểu en_US
+ * rồi đổi sang kiểu của file khi ghi (và đổi ngược khi đọc).
+ * Kiểu dấu của file được dò bằng cách thử ghi một công thức nhỏ vào tab tạm.
+ */
+const SYNTAX_CACHE_ = {};
+
+function detectSyntax_(ss) {
+  const key = ss.getId();
+  if (SYNTAX_CACHE_[key]) return SYNTAX_CACHE_[key];
+  let probe = ss.getSheetByName('__probe');
+  const created = !probe;
+  if (!probe) probe = ss.insertSheet('__probe');
+  let result = { sep: ',' };
+  try {
+    const c = probe.getRange(1, 1);
+    c.setFormula('=IF(TRUE,1.5,0)');
+    SpreadsheetApp.flush();
+    if (c.getValue() !== 1.5) {
+      c.setFormula('=IF(TRUE;1,5;0)');
+      SpreadsheetApp.flush();
+      if (c.getValue() === 1.5) result = { sep: ';' };
+      else throw new Error('Không xác định được kiểu dấu công thức của file ' + ss.getName() + '.');
+    }
+  } finally {
+    if (created) ss.deleteSheet(probe);
+  }
+  SYNTAX_CACHE_[key] = result;
+  return result;
+}
+
+function mapOutsideStrings_(f, fn) {
+  let out = '', inStr = false;
+  for (let i = 0; i < f.length; i++) {
+    const ch = f.charAt(i);
+    if (ch === '"') { inStr = !inStr; out += ch; }
+    else out += inStr ? ch : fn(ch);
+  }
+  return out;
+}
+
+function hasOutsideStrings_(f, c) {
+  let found = false;
+  mapOutsideStrings_(f, ch => { if (ch === c) found = true; return ch; });
+  return found;
+}
+
+/** Công thức soạn kiểu en_US -> kiểu của file. */
+function toLocalFormula_(f, syn) {
+  if (!syn || syn.sep === ',') return f;
+  return mapOutsideStrings_(f, ch => ch === ',' ? ';' : ch === '.' ? ',' : ch);
+}
+
+/** Công thức đọc từ file -> kiểu en_US (nhận diện theo việc có dấu ";" ngoài chuỗi hay không). */
+function toUsFormula_(f, syn) {
+  if (!syn || syn.sep === ',' || !hasOutsideStrings_(f, ';')) return f;
+  return mapOutsideStrings_(f, ch => ch === ';' ? ',' : ch === ',' ? '.' : ch);
+}
 
 function colLetter_(n) {
   let s = '';
@@ -332,23 +463,30 @@ function tokenPresent_(text, rule) {
   return items.indexOf(tok) >= 0;
 }
 
-/** Cột để ghi chữ lý do: cột lý do của tiêu chí; không có thì dùng cột Ghi chú. 0 nếu không có cả hai. */
+/** Cột để ghi chữ lý do: cột lý do của tiêu chí, hoặc cột chung "Các lỗi"; mục không thuộc tiêu chí nào thì cột Ghi chú. 0 nếu không có. */
 function destCol_(t, target) {
-  if (target && t.reasonCol[target]) return t.reasonCol[target];
+  if (target && t.scoreCol[target]) {
+    if (t.reasonCol[target]) return t.reasonCol[target];
+    if (t.allReasonCol) return t.allReasonCol;
+  }
   return t.noteCol || 0;
 }
 
-function adjustScore_(cell, delta) {
+function adjustScore_(cell, delta, syn) {
   const f = cell.getFormula();
-  if (f) { cell.setFormula(f + '+(' + round_(delta) + ')'); return; }
+  if (f) {
+    cell.setFormula(toLocalFormula_(toUsFormula_(f, syn) + '+(' + round_(delta) + ')', syn));
+    return;
+  }
   cell.setValue(round_(Number(cell.getValue()) + delta));
 }
 
-function unadjustScore_(cell, delta) {
+function unadjustScore_(cell, delta, syn) {
   const f = cell.getFormula();
   if (f) {
+    const us = toUsFormula_(f, syn);
     const suf = '+(' + round_(delta) + ')';
-    if (f.slice(-suf.length) === suf) { cell.setFormula(f.slice(0, -suf.length)); return; }
+    if (us.slice(-suf.length) === suf) { cell.setFormula(toLocalFormula_(us.slice(0, -suf.length), syn)); return; }
     throw new Error('Công thức ô ' + cell.getA1Notation() + ' đã bị sửa tay nên không gỡ được điểm thêm. Hãy sửa tay ô này.');
   }
   cell.setValue(round_(Number(cell.getValue()) - delta));
@@ -373,7 +511,7 @@ function submitEntry_(p) {
     throw new Error('Danh sách trong tab đã thay đổi. Hãy tải lại trang rồi chọn lại người.');
   }
 
-  const rules = getRules_(p.cat);
+  const rules = getRules_(p.cat, ss);
   const byId = {};
   rules.forEach(r => { byId[r.id] = r; });
 
@@ -418,6 +556,13 @@ function submitEntry_(p) {
         throw new Error('Ô ' + cell.getA1Notation() + ' (' + e.target + ') không phải số hay công thức.');
       }
     }
+    if (e.rule && e.rule.points && t.scoreCol[e.target]) {
+      const fc = t.sh.getRange(person.row, t.scoreCol[e.target]);
+      if (!fc.getFormula()) {
+        throw new Error('Ô điểm ' + e.target + ' của tab ' + p.tab + ' không có công thức (tab cũ hoặc đã chốt) nên điểm sẽ không tự đổi. ' +
+          'Hãy dùng tab tạo từ Chuan, hoặc chạy KPI > Áp lại công thức điểm.');
+      }
+    }
     if (e.rule) {
       rules.forEach(g => {
         const same = g.id === e.rule.id || (e.rule.group && g.group === e.rule.group);
@@ -435,8 +580,9 @@ function submitEntry_(p) {
     const cell = t.sh.getRange(person.row, Number(dc));
     cell.setValue(joinNote_(cell.getValue(), byCol[dc]));
   });
+  const syn = entries.some(e => e.extra) ? detectSyntax_(ss) : null;
   entries.forEach(e => {
-    if (e.extra) adjustScore_(t.sh.getRange(person.row, t.scoreCol[e.target]), e.extra);
+    if (e.extra) adjustScore_(t.sh.getRange(person.row, t.scoreCol[e.target]), e.extra, syn);
   });
 
   const now = new Date();
@@ -515,7 +661,7 @@ function undoEntry_(id) {
   if (ruleId === 'khac' && delta && target) {
     const sc = t.scoreCol[target];
     if (!sc) throw new Error('Không thấy cột điểm "' + target + '" trong tab ' + tab + '.');
-    unadjustScore_(t.sh.getRange(person.row, sc), delta);
+    unadjustScore_(t.sh.getRange(person.row, sc), delta, detectSyntax_(ss));
   }
   const noteCell = t.sh.getRange(person.row, dc);
   noteCell.setValue(removeToken_(noteCell.getValue(), token));
@@ -533,8 +679,15 @@ function undoEntry_(id) {
 function patNoNum_(tok) { return '(?i)(?:^|,)\\s*' + regexEscape_(tok) + '\\s*(?:,|$)'; }
 function patNum_(tok) { return '(?i)(?:^|,)\\s*(\\d+(?:\\.\\d+)?)\\s*' + regexEscape_(tok) + '\\s*(?:,|$)'; }
 
+/** Mẫu khớp BẤT KỲ lỗi nào của tiêu chí (dùng để biết tiêu chí có bị lỗi hay không). */
+function anyPattern_(rs) {
+  const alts = rs.map(r => (r.kind === 'so' ? '(?:\\d+(?:\\.\\d+)?\\s*)?' : '') + regexEscape_(r.note));
+  return '(?i)(?:^|,)\\s*(?:' + alts.join('|') + ')\\s*(?:,|$)';
+}
+
+/** Một số hạng của công thức: (số lần lỗi) * (ô Điểm của lỗi đó trong tab QuyTac). */
 function penaltyTerm_(R, rule) {
-  const pts = '(' + round_(rule.points) + ')';
+  const pts = RULES_SHEET + '!$' + POINTS_COL_LETTER + '$' + rule.row;
   const plain = 'REGEXMATCH(' + R + ',' + fStr_(patNoNum_(rule.note)) + ')';
   if (rule.kind === 'so') {
     return 'IFERROR(VALUE(REGEXEXTRACT(' + R + ',' + fStr_(patNum_(rule.note)) + ')),IF(' + plain + ',1,0))*' + pts;
@@ -543,25 +696,29 @@ function penaltyTerm_(R, rule) {
 }
 
 /**
- * Công thức cho 1 ô điểm. Trả về null nếu tiêu chí không có cột lý do (giữ số nhập tay).
- *   = ROUND( nền
- *            [+ IF(lý do trống, thưởng, 0)]      (chỉ tiêu chí A_)
- *            + (số lần lỗi) * (mức trừ) ... , 4)
+ * Công thức cho 1 ô điểm. Trả về null nếu không tạo được (tiêu chí không có cột lý do).
+ *   = ROUND( nền  [+ IF(tiêu chí không bị lỗi, thưởng, 0)]  + (số lần lỗi) * (mức trừ) ... , 4)
+ * Cột lý do riêng của tiêu chí (Nvien): có chữ gì trong ô là coi như bị lỗi.
+ * Cột "Các lỗi" chung (NT/TT): bị lỗi khi có một chữ khớp lỗi của tiêu chí đó.
  */
-function buildScoreFormula_(row, header, base, rules, t) {
-  const rc = t.reasonCol[header];
+function buildScoreFormula_(row, header, base, rules, t, crit) {
+  const perCol = t.reasonCol[header];
+  const rc = perCol || t.allReasonCol;
   if (!rc) return null;
   const R = '$' + colLetter_(rc) + row;
+  const mine = rules.filter(r => r.col === header && r.points);
   let f = String(round_(base));
-  if (/^A_/.test(header)) {
-    const bonus = t.noteCol
-      ? 'IF(ISNUMBER(SEARCH(' + fStr_(BONUS_NOTE_KEYWORD) + ',$' + colLetter_(t.noteCol) + row + ')),' + BONUS_CELL_2 + ',' + BONUS_CELL_1 + ')'
-      : BONUS_CELL_1;
-    f += '+IF(TRIM(' + R + ')="",' + bonus + ',0)';
+  if (crit && crit.thuong) {
+    const noteRef = t.noteCol ? '$' + colLetter_(t.noteCol) + row : '';
+    const hasKw = noteRef
+      ? 'OR(' + BONUS_NOTE_KEYWORDS.map(k => 'ISNUMBER(SEARCH(' + fStr_(k) + ',' + noteRef + '))').join(',') + ')'
+      : '';
+    const bonus = hasKw ? 'IF(' + hasKw + ',' + BONUS_CELL_2 + ',' + BONUS_CELL_1 + ')' : BONUS_CELL_1;
+    if (perCol) f += '+IF(TRIM(' + R + ')="",' + bonus + ',0)';
+    else if (mine.length) f += '+IF(NOT(REGEXMATCH(' + R + ',' + fStr_(anyPattern_(mine)) + ')),' + bonus + ',0)';
+    else f += '+' + bonus;
   }
-  rules.forEach(r => {
-    if (r.col === header && r.points) f += '+' + penaltyTerm_(R, r);
-  });
+  mine.forEach(r => { f += '+' + penaltyTerm_(R, r); });
   return '=ROUND(' + f + ',4)';
 }
 
@@ -570,9 +727,11 @@ function buildScoreFormula_(row, header, base, rules, t) {
  * baseMap = null: lấy điểm nền từ chính các ô số hiện có (tab vừa nhân bản từ Chuan).
  * baseMap = {"tên|lớp": {A_KPI1: 0.25, ...}}: lấy điểm nền từ đó (dùng khi áp lại từ Chuan).
  * Điểm nền = 0 (nghỉ dài) thì giữ số 0, không đặt công thức.
+ * Tiêu chí có "Có công thức" = FALSE trong QuyTac giữ nguyên số (không đụng).
  */
-function applyScoreFormulas_(t, rules, baseMap) {
-  const headers = t.scoreHeaders.filter(h => t.reasonCol[h]);
+function applyScoreFormulas_(t, rules, baseMap, crit, ss) {
+  const syn = detectSyntax_(ss);
+  const headers = t.scoreHeaders.filter(h => (t.reasonCol[h] || t.allReasonCol) && crit[h] && crit[h].congThuc);
   let done = 0;
   const skipped = [];
   t.people.forEach(p => {
@@ -587,7 +746,7 @@ function applyScoreFormulas_(t, rules, baseMap) {
       }
       if (typeof base !== 'number') { skipped.push(p.name + ' (' + p.lop + ') ' + h); return; }
       if (base === 0) { cell.setValue(0); return; }
-      cell.setFormula(buildScoreFormula_(p.row, h, base, rules, t));
+      cell.setFormula(toLocalFormula_(buildScoreFormula_(p.row, h, base, rules, t, crit[h]), syn));
       done++;
     });
   });
@@ -644,25 +803,7 @@ function createMonthTabs() {
   const report = [];
   cats.forEach(cat => {
     try {
-      const ss = SpreadsheetApp.openById(CONFIGS[cat].dataId);
-      if (ss.getSheetByName(name)) { report.push(cat + ': đã có tab ' + name + ', bỏ qua'); return; }
-      const base = ss.getSheetByName(BASE_TAB);
-      if (!base) { report.push(cat + ': chưa có tab "' + BASE_TAB + '", bỏ qua'); return; }
-      const rules = getRules_(cat);
-
-      const copy = base.copyTo(ss).setName(name);
-      ss.setActiveSheet(copy);
-      ss.moveActiveSheet(ss.getNumSheets());
-      copy.getRange(DATA_MONTH_CELL).setValue(monthText);
-
-      const t = readTab_(ss, name);
-      const rows = Math.max(copy.getMaxRows() - DATA_START_ROW + 1, 1);
-      Object.keys(t.reasonCol).forEach(h => copy.getRange(DATA_START_ROW, t.reasonCol[h], rows, 1).clearContent());
-      if (t.noteCol) copy.getRange(DATA_START_ROW, t.noteCol, rows, 1).clearContent();
-
-      const res = applyScoreFormulas_(t, rules, null);
-      report.push(cat + ': đã tạo tab ' + name + ' (' + t.people.length + ' người, ' + res.done + ' ô công thức' +
-        (res.skipped.length ? ', ' + res.skipped.length + ' ô bỏ qua vì điểm nền không phải số' : '') + ')');
+      report.push(cat + ': ' + createOneMonthTab_(cat, name, monthText));
     } catch (e) {
       report.push(cat + ': LỖI ' + e.message);
     }
@@ -670,33 +811,104 @@ function createMonthTabs() {
   ui.alert('Kết quả\n\n' + report.join('\n'));
 }
 
+/** Tạo tab tháng mới cho một nhóm từ tab Chuan. Trả về câu mô tả kết quả. */
+function createOneMonthTab_(cat, name, monthText) {
+  const ss = SpreadsheetApp.openById(CONFIGS[cat].dataId);
+  if (ss.getSheetByName(name)) return 'đã có tab ' + name + ', bỏ qua';
+  const base = ss.getSheetByName(BASE_TAB);
+  if (!base) return 'chưa có tab "' + BASE_TAB + '", bỏ qua';
+  const rules = getRules_(cat, ss);   // báo lỗi rõ nếu chưa có tab QuyTac
+
+  const copy = base.copyTo(ss).setName(name);
+  ss.setActiveSheet(copy);
+  ss.moveActiveSheet(ss.getNumSheets());
+  copy.getRange(DATA_MONTH_CELL).setValue(monthText);
+
+  const t = readTab_(ss, name);
+  const rows = Math.max(copy.getMaxRows() - DATA_START_ROW + 1, 1);
+
+  // Ghi chú của người điểm nền 0 (nghỉ dài) được giữ lại từ Chuan, ghi chú còn lại bị xóa
+  const keepNotes = {};
+  if (t.noteCol && t.scoreHeaders.length) {
+    const h0 = t.scoreHeaders[0];
+    t.people.forEach(p => {
+      if (p.note && copy.getRange(p.row, t.scoreCol[h0]).getValue() === 0) keepNotes[p.row] = p.note;
+    });
+  }
+  const clearCols = Object.keys(t.reasonCol).map(h => t.reasonCol[h]);
+  if (t.allReasonCol) clearCols.push(t.allReasonCol);
+  if (t.noteCol) clearCols.push(t.noteCol);
+  clearCols.forEach(c => copy.getRange(DATA_START_ROW, c, rows, 1).clearContent());   // xóa lý do cũ trong bản sao
+  Object.keys(keepNotes).forEach(r => copy.getRange(Number(r), t.noteCol).setValue(keepNotes[r]));
+
+  const crit = readCriteria_(ss, t.scoreHeaders, rules);
+  const res = applyScoreFormulas_(t, rules, null, crit, ss);
+  return 'đã tạo tab ' + name + ' (' + t.people.length + ' người, ' + res.done + ' ô công thức' +
+    (res.skipped.length ? ', ' + res.skipped.length + ' ô bỏ qua vì điểm nền không phải số' : '') + ')';
+}
+
+function askCatAndTab_(title) {
+  const ui = SpreadsheetApp.getUi();
+  const keys = Object.keys(CONFIGS);
+  const r1 = ui.prompt(title, 'Nhóm nào? (' + keys.join(', ') + ')', ui.ButtonSet.OK_CANCEL);
+  if (r1.getSelectedButton() !== ui.Button.OK) return null;
+  const cat = keys.filter(k => k.toLowerCase() === r1.getResponseText().trim().toLowerCase())[0];
+  if (!cat) { ui.alert('Không có nhóm này. Chỉ dùng: ' + keys.join(', ')); return null; }
+  const r2 = ui.prompt(title, 'Tab nào? (vd 12.26)', ui.ButtonSet.OK_CANCEL);
+  if (r2.getSelectedButton() !== ui.Button.OK) return null;
+  const tab = r2.getResponseText().trim();
+  const ss = SpreadsheetApp.openById(CONFIGS[cat].dataId);
+  if (!ss.getSheetByName(tab)) { ui.alert('Không thấy tab "' + tab + '" trong nhóm ' + cat + '.'); return null; }
+  return { cat: cat, tab: tab, ss: ss };
+}
+
 /**
- * Ghi lại công thức điểm cho một tab đã có (vd sau khi sửa QuyTac hoặc D1/E1 không đủ).
- * Điểm nền lấy từ tab Chuan, khớp theo họ tên + lớp. Sẽ ghi đè mọi chỉnh tay ở các ô điểm có cột lý do.
+ * Ghi lại công thức điểm cho một tab đã có (vd sau khi thêm lỗi mới vào QuyTac).
+ * Điểm nền lấy từ tab Chuan, khớp theo họ tên + lớp. Sẽ ghi đè mọi chỉnh tay ở các ô điểm có công thức.
+ * Không cần dùng khi chỉ đổi SỐ ở cột Điểm của QuyTac: công thức tự đọc số mới.
  */
 function applyFormulasMenu() {
   const ui = SpreadsheetApp.getUi();
-  const keys = Object.keys(CONFIGS);
-  const r1 = ui.prompt('Áp lại công thức điểm', 'Nhóm nào? (' + keys.join(', ') + ')', ui.ButtonSet.OK_CANCEL);
-  if (r1.getSelectedButton() !== ui.Button.OK) return;
-  const cat = keys.filter(k => k.toLowerCase() === r1.getResponseText().trim().toLowerCase())[0];
-  if (!cat) { ui.alert('Không có nhóm này. Chỉ dùng: ' + keys.join(', ')); return; }
-
-  const r2 = ui.prompt('Áp lại công thức điểm', 'Tab nào? (vd 12.26)', ui.ButtonSet.OK_CANCEL);
-  if (r2.getSelectedButton() !== ui.Button.OK) return;
-  const tab = r2.getResponseText().trim();
-
-  const ss = SpreadsheetApp.openById(CONFIGS[cat].dataId);
-  if (!ss.getSheetByName(tab)) { ui.alert('Không thấy tab "' + tab + '" trong nhóm ' + cat + '.'); return; }
-  if (!ss.getSheetByName(BASE_TAB)) { ui.alert('Nhóm ' + cat + ' chưa có tab "' + BASE_TAB + '".'); return; }
+  const x = askCatAndTab_('Áp lại công thức điểm');
+  if (!x) return;
+  if (!x.ss.getSheetByName(BASE_TAB)) { ui.alert('Nhóm ' + x.cat + ' chưa có tab "' + BASE_TAB + '".'); return; }
 
   const ok = ui.alert('Xác nhận',
-    'Sẽ ghi đè các ô điểm (có cột lý do) của tab ' + tab + ' bằng công thức mới, điểm nền lấy từ "' + BASE_TAB + '".\n' +
+    'Sẽ ghi đè các ô điểm (có công thức) của tab ' + x.tab + ' bằng công thức mới, điểm nền lấy từ "' + BASE_TAB + '".\n' +
     'Mọi chỉnh tay và điểm thêm từ mục Khác ở các ô này sẽ mất. Tiếp tục?', ui.ButtonSet.YES_NO);
   if (ok !== ui.Button.YES) return;
 
-  const t = readTab_(ss, tab);
-  const res = applyScoreFormulas_(t, getRules_(cat), readBase_(ss));
+  const t = readTab_(x.ss, x.tab);
+  const rules = getRules_(x.cat, x.ss);
+  const crit = readCriteria_(x.ss, t.scoreHeaders, rules);
+  const res = applyScoreFormulas_(t, rules, readBase_(x.ss), crit, x.ss);
   ui.alert('Đã ghi ' + res.done + ' ô công thức.' +
     (res.skipped.length ? '\n\nBỏ qua (không có trong Chuan hoặc không phải số):\n' + res.skipped.slice(0, 15).join('\n') : ''));
+}
+
+/**
+ * Chốt tab: đổi các ô điểm từ công thức thành số. Làm khi tháng đã xong,
+ * để sau này sửa QuyTac không làm đổi điểm của tháng cũ.
+ */
+function freezeTabMenu() {
+  const ui = SpreadsheetApp.getUi();
+  const x = askCatAndTab_('Chốt điểm của một tab');
+  if (!x) return;
+  const ok = ui.alert('Xác nhận chốt',
+    'Các ô điểm của tab ' + x.tab + ' sẽ được đổi từ công thức thành số cố định. ' +
+    'Sau đó form không tự tính lại điểm cho tab này nữa. Tiếp tục?', ui.ButtonSet.YES_NO);
+  if (ok !== ui.Button.YES) return;
+
+  const t = readTab_(x.ss, x.tab);
+  if (!t.people.length) { ui.alert('Tab không có ai.'); return; }
+  const last = t.people[t.people.length - 1].row;
+  const n = last - DATA_START_ROW + 1;
+  let cols = 0;
+  t.scoreHeaders.forEach(h => {
+    const rng = t.sh.getRange(DATA_START_ROW, t.scoreCol[h], n, 1);
+    rng.setValues(rng.getValues());
+    cols++;
+  });
+  SpreadsheetApp.flush();
+  ui.alert('Đã chốt ' + cols + ' cột điểm của tab ' + x.tab + '.');
 }
