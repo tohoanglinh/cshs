@@ -1,0 +1,692 @@
+<script src="https://cdnjs.cloudflare.com/ajax/libs/expr-eval/2.0.2/bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+  .kpi-card { background:#fff; border:1px solid #e8e8e8; border-radius:16px; padding:18px; margin-bottom:14px; }
+  .kpi-card h3 { margin:0 0 12px; font-size:18px; }
+  .kpi-card label { display:block; font-size:13px; color:#555; margin:8px 0 4px; }
+  .kpi-card select { width:100%; padding:12px; border-radius:14px; border:1px solid #e5e5e5; background:#fafafa; font-size:16px; }
+  .kpi-row { display:flex; flex-wrap:wrap; gap:6px; padding-bottom:10px; margin-bottom:10px; border-bottom:1px dashed #eee; }
+  .kpi-row input, .kpi-row select { padding:10px; border:1px solid #e5e5e5; border-radius:12px; background:#fafafa; font-size:15px; }
+  .kpi-btn { padding:10px 18px; border-radius:999px; border:0; background:#f0f0f0; color:#444; font-size:15px; cursor:pointer; }
+  .kpi-row .kpi-btn { padding:10px 14px; }
+  .kpi-luu { width:100%; padding:14px; border:0; border-radius:16px; background:#1b8754; color:#fff; font-weight:bold; font-size:16px; cursor:pointer; }
+  .kpi-muted { font-size:13px; color:#777; }
+  .kpi-nhan { font-size:13px; font-weight:bold; color:#555; margin:4px 0 6px; }
+  .kpi-thuong { color:#1b8754; margin-top:14px; padding-top:12px; border-top:1px solid #d7ecdf; }
+  .kpi-btn-thuong { background:#e6f4ea; color:#1b8754; font-weight:600; }
+  .kpi-chips { display:flex; flex-wrap:wrap; gap:10px; margin:6px 0 14px; }
+  .kpi-chip { border:0; background:#f0f0f0; color:#444; padding:10px 18px; border-radius:999px; font-size:15px; cursor:pointer; }
+  .kpi-chip.on { background:#e6f4ea; color:#1b8754; font-weight:600; }
+  .kpi-chip-khac { background:transparent; border:1px dashed #bbb; color:#777; }
+  .kpi-tabs { position:fixed; left:50%; bottom:16px; transform:translateX(-50%); z-index:1100; display:flex; gap:4px; background:#fff; padding:8px; border-radius:999px; box-shadow:0 6px 24px rgba(0,0,0,0.16); }
+  .kpi-tab { border:0; background:transparent; padding:12px 20px; border-radius:999px; cursor:pointer; color:#555; font-weight:600; font-size:16px; }
+  .kpi-tab-on { background:#e6f4ea; color:#1b8754; }
+</style>
+
+<div class="kpi-wrap" style="max-width:600px;margin:0 auto">
+  <h2>Đánh giá KPI nhân viên</h2>
+  <div class="kpi-tabs">
+    <button class="kpi-tab kpi-tab-on" id="kpiTabBtnNhap" onclick="kpiChonTab('nhap')">📋 Nhập</button>
+    <button class="kpi-tab" id="kpiTabBtnXuat" onclick="kpiChonTab('xuat')">📤 Xuất</button>
+    <button class="kpi-tab" id="kpiTabBtnTk" onclick="kpiChonTab('tk')">📊 Thống kê</button>
+  </div>
+  <div id="kpiTabNhap">
+
+  <div class="kpi-card">
+    <label>Nhân viên</label>
+    <select id="kpiNV" onchange="kpiChonNV()"></select>
+    <label>Kỳ đánh giá</label>
+    <select id="kpiKy" onchange="kpiDoiKy()"></select>
+    <div id="kpiChucVu" class="kpi-muted" style="margin-top:8px"></div>
+  </div>
+
+  <div id="kpiTong" class="kpi-card" style="display:none"></div>
+  <button id="kpiLuuBtn" class="kpi-luu" style="display:none" onclick="kpiLuu()">Lưu KPI</button>
+  <div id="kpiNoiDung"></div>
+  </div>
+  <div id="kpiTabXuat" style="display:none">
+    <div class="kpi-card">
+      <label>Chức vụ</label>
+      <select id="kpiXuatCV">
+        <option value="Nhân viên">Nhân viên</option>
+        <option value="Nhóm trưởng">Nhóm trưởng</option>
+        <option value="Tổ trưởng">Tổ trưởng</option>
+      </select>
+      <label>Kỳ đánh giá</label>
+      <select id="kpiXuatKy"></select>
+      <button id="kpiXuatBtn" class="kpi-luu" style="margin-top:14px" onclick="kpiXuatTatCa()">Xuất zip</button>
+      <div id="kpiXuatTrangThai" class="kpi-muted" style="margin-top:10px"></div>
+    </div>
+    <div class="kpi-card" style="margin-top:14px">
+      <h3>Xuất excel theo khối (Nhân viên)</h3>
+      <label>Khối</label>
+      <select id="kpiKhoi">
+        <option value="1">Khối 1</option>
+        <option value="2">Khối 2</option>
+        <option value="3">Khối 3</option>
+        <option value="4">Khối 4</option>
+        <option value="5">Khối 5</option>
+      </select>
+      <div class="kpi-muted" style="margin-top:6px">Dùng kỳ đánh giá đang chọn ở trên.</div>
+      <button id="kpiKhoiBtn" class="kpi-luu" style="margin-top:14px" onclick="kpiXuatKhoi()">Xuất excel theo khối</button>
+      <div id="kpiKhoiTrangThai" class="kpi-muted" style="margin-top:10px"></div>
+    </div>
+    <div class="kpi-card" style="margin-top:14px">
+      <h3>Xuất bảng tổng hợp (cả 3 chức vụ)</h3>
+      <div class="kpi-muted">Điền điểm vào mẫu KPI_Final theo kỳ đang chọn ở trên.</div>
+      <button id="kpiFinalBtn" class="kpi-luu" style="margin-top:14px" onclick="kpiXuatFinal()">Xuất bảng tổng hợp</button>
+      <div id="kpiFinalTrangThai" class="kpi-muted" style="margin-top:10px"></div>
+    </div>
+  </div>
+  <div id="kpiTabThongKe" style="display:none">
+    <div class="kpi-card">
+      <label>Từ kỳ</label>
+      <select id="kpiTkTu"></select>
+      <label>Đến kỳ</label>
+      <select id="kpiTkDen"></select>
+      <button class="kpi-luu" style="margin-top:14px" onclick="kpiXemThongKe()">Xem thống kê</button>
+      <button class="kpi-btn" style="margin-top:10px" onclick="kpiTinhLaiKy()">Tính lại điểm kỳ "Đến kỳ"</button>
+      <div id="kpiTkKetQua" style="margin-top:14px"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  var kpiDuLieu = null;  // {nhanVien, kyList, config} từ server
+  var kpiChon = null;    // nhân viên đang chọn
+  var kpiNhom = [];      // nhóm KPI của chức vụ đang chọn
+  var kpiMuc = {};       // ma nhóm -> danh sách dòng lỗi/thưởng
+  var kpiParser = new exprEval.Parser();
+
+  function kpiMaNamHoc() { return document.getElementById('globalSelectNamHoc').value; }
+  function kpiKyVal() { return document.getElementById('kpiKy').value; }
+  function kpiEsc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  }
+  function kpiLoi(msg) { Swal.fire({ icon: 'error', text: msg }); }
+
+  // Gọi khi người dùng mở trang KPI (từ Index_JS)
+  function kpiKhoiTao() {
+    kpiReqSeq++; kpiDangTai = false; kpiDoiChuaLuu = false;
+    kpiChon = null;
+    kpiMuc = {};
+    document.getElementById('kpiNoiDung').innerHTML = '';
+    document.getElementById('kpiTong').style.display = 'none';
+    document.getElementById('kpiLuuBtn').style.display = 'none';
+    google.script.run
+      .withSuccessHandler(kpiNhanDuLieuBanDau)
+      .withFailureHandler(function (e) { kpiLoi(e.message); })
+      .getKpiInitialData(kpiMaNamHoc());
+  }
+
+  function kpiNhanDuLieuBanDau(r) {
+    if (!r.success) return kpiLoi(r.message);
+    kpiDuLieu = r;
+    document.getElementById('kpiNV').innerHTML = '<option value="">-- Chọn nhân viên --</option>' +
+      r.nhanVien.map(function (n, i) {
+        return '<option value="' + i + '">' + kpiEsc(n.hoTen) + ' (' + kpiEsc(n.maNV) + ')</option>';
+      }).join('');
+    var ky = document.getElementById('kpiKy');
+    ky.innerHTML = r.kyList.map(function (k) { return '<option>' + k + '</option>'; }).join('');
+    var d = new Date();
+    var hienTai = 'Tháng ' + (d.getMonth() + 1) + '/' + d.getFullYear();
+    if (r.kyList.indexOf(hienTai) >= 0) ky.value = hienTai;
+    kpiKyChon = ky.value;
+    // Làm mới danh sách kỳ ở tab Xuất và Thống kê (có thể đã đổi năm học)
+    document.getElementById('kpiXuatKy').innerHTML = '';
+    document.getElementById('kpiTkTu').innerHTML = '';
+    document.getElementById('kpiTkDen').innerHTML = '';
+    if (document.getElementById('kpiTabXuat').style.display === 'block') kpiNapKyXuat();
+    if (document.getElementById('kpiTabThongKe').style.display === 'block') kpiNapKyTk();
+    kpiVe();
+  }
+
+  // Cảnh báo khi có thay đổi chưa lưu trước khi đổi nhân viên hoặc kỳ
+  var kpiDoiChuaLuu = false, kpiNVChon = '', kpiKyChon = '';
+  function kpiBaoTruocKhiDoi(thucHien, huy) {
+    if (!kpiDoiChuaLuu) return thucHien();
+    Swal.fire({ title: 'Có thay đổi chưa lưu', text: 'Bỏ thay đổi và chuyển sang nhân viên/kỳ khác?',
+      icon: 'warning', showCancelButton: true, confirmButtonText: 'Bỏ thay đổi', cancelButtonText: 'Ở lại' })
+      .then(function (r) {
+        if (r.isConfirmed) { kpiDoiChuaLuu = false; thucHien(); } else huy();
+      });
+  }
+  function kpiChonNV() {
+    var sel = document.getElementById('kpiNV');
+    kpiBaoTruocKhiDoi(function () {
+      var i = sel.value;
+      kpiChon = (i === '') ? null : kpiDuLieu.nhanVien[i];
+      kpiNVChon = i;
+      kpiTaiDuLieu();
+    }, function () { sel.value = kpiNVChon; });
+  }
+  function kpiDoiKy() {
+    var sel = document.getElementById('kpiKy');
+    kpiBaoTruocKhiDoi(function () {
+      kpiKyChon = sel.value;
+      kpiTaiDuLieu();
+    }, function () { sel.value = kpiKyChon; });
+  }
+
+  // Nạp lại dòng đã lưu của NV trong kỳ đang chọn.
+  // Kết quả của yêu cầu cũ (đã đổi NV/kỳ) bị bỏ qua để không hiện nhầm dữ liệu.
+  var kpiReqSeq = 0, kpiDangTai = false;
+  function kpiTaiDuLieu() {
+    kpiMuc = {};
+    if (!kpiChon) { kpiDangTai = false; return kpiVe(); }
+    kpiVe();
+    var maNV = kpiChon.maNV, ky = kpiKyVal(), seq = ++kpiReqSeq;
+    kpiDangTai = true;
+    document.getElementById('kpiChucVu').textContent = 'Chức vụ: ' + kpiChon.chucVu;
+    google.script.run
+      .withSuccessHandler(function (r) {
+        if (seq !== kpiReqSeq) return;
+        kpiDangTai = false;
+        if (!r.success) return kpiLoi(r.message);
+        kpiDoiChuaLuu = false;
+        kpiMuc = {};
+        r.items.forEach(function (it) {
+          var key = it.phanLoai === '+' ? 'THUONG' : it.nhomKPI;
+          (kpiMuc[key] = kpiMuc[key] || []).push({
+            phanLoai: it.phanLoai, noiDung: it.noiDung, soLuong: it.soLuong,
+            diemDonVi: it.diemDonVi, ghiChu: it.ghiChu
+          });
+        });
+        kpiVe();
+      })
+      .withFailureHandler(function (e) {
+        if (seq !== kpiReqSeq) return;
+        kpiDangTai = false;
+        kpiLoi(e.message);
+      })
+      .getEmployeeKpiByPeriod(maNV, ky, kpiMaNamHoc());
+  }
+
+  // Kiểm tra nhóm loại trừ và giới hạn số lần, trả về chuỗi lỗi hoặc ""
+  function kpiLoiRangBuoc(g) {
+    var ds = kpiMuc[g.ma] || [];
+    var daDung = {}, nhomDung = {};
+    for (var i = 0; i < ds.length; i++) {
+      var nd = String(ds[i].noiDung).trim();
+      if (nd && (!(Number(ds[i].soLuong) >= 1) || Number(ds[i].soLuong) % 1 !== 0)) {
+        return 'Số lượng của "' + nd + '" phải là số nguyên từ 1.';
+      }
+      var mau = null;
+      for (var j = 0; j < g.danhMucLoi.length; j++) {
+        if (g.danhMucLoi[j].noiDung === nd) mau = g.danhMucLoi[j];
+      }
+      if (!mau) continue;
+      daDung[nd] = (daDung[nd] || 0) + (Number(ds[i].soLuong) || 0);
+      if (mau.gioiHanSoLuong && daDung[nd] > mau.gioiHanSoLuong) {
+        return '"' + nd + '" chỉ được ghi nhận tối đa ' + mau.gioiHanSoLuong + ' lần.';
+      }
+      if (mau.nhomLoaiTru) {
+        if (nhomDung[mau.nhomLoaiTru] && nhomDung[mau.nhomLoaiTru] !== nd) {
+          return '"' + nd + '" và "' + nhomDung[mau.nhomLoaiTru] + '" không được chọn cùng lúc.';
+        }
+        nhomDung[mau.nhomLoaiTru] = nd;
+      }
+    }
+    return "";
+  }
+
+  // Cập nhật dòng cảnh báo của một nhóm mà không vẽ lại form
+  function kpiCapNhatCanh(ma) {
+    var g = kpiNhom.filter(function (x) { return x.ma === ma; })[0];
+    var el = document.getElementById('kpiCanh_' + ma);
+    if (g && el) el.textContent = kpiLoiRangBuoc(g);
+  }
+
+  // Chuyển giữa các tab Nhập, Xuất, Thống kê
+  function kpiChonTab(t) {
+    var map = { nhap: 'kpiTabNhap', xuat: 'kpiTabXuat', tk: 'kpiTabThongKe' };
+    Object.keys(map).forEach(function (k) {
+      document.getElementById(map[k]).style.display = k === t ? 'block' : 'none';
+      document.getElementById('kpiTabBtn' + k.charAt(0).toUpperCase() + k.slice(1)).classList.toggle('kpi-tab-on', k === t);
+    });
+    if (t === 'xuat') kpiNapKyXuat();
+    if (t === 'tk') kpiNapKyTk();
+  }
+
+  function kpiNapKyTk() {
+    var tu = document.getElementById('kpiTkTu'), den = document.getElementById('kpiTkDen');
+    if (tu.options.length || !kpiDuLieu) return;
+    var opts = kpiDuLieu.kyList.map(function (k) { return '<option>' + k + '</option>'; }).join('');
+    tu.innerHTML = opts;
+    den.innerHTML = opts;
+    tu.value = kpiDuLieu.kyList[0];
+    den.value = document.getElementById('kpiKy').value;
+  }
+
+  // Tính lại điểm kỳ đã chọn ở "Đến kỳ" theo cấu hình hiện tại
+  function kpiTinhLaiKy() {
+    var ky = document.getElementById('kpiTkDen').value;
+    Swal.fire({ title: 'Tính lại điểm?', text: 'Tính lại toàn bộ điểm kỳ ' + ky + ' theo cấu hình hiện tại.',
+      icon: 'question', showCancelButton: true, confirmButtonText: 'Tính lại', cancelButtonText: 'Hủy' })
+      .then(function (r) {
+        if (!r.isConfirmed) return;
+        var box = document.getElementById('kpiTkKetQua');
+        box.innerHTML = '<span class="kpi-muted">Đang tính lại...</span>';
+        google.script.run
+          .withSuccessHandler(function (res) { box.innerHTML = ''; Swal.fire({ icon: res.success ? 'success' : 'error', text: res.message }); })
+          .withFailureHandler(function (e) { box.innerHTML = ''; kpiLoi(e.message); })
+          .kpiTinhLai(ky, kpiMaNamHoc());
+      });
+  }
+
+  // Thống kê A/B/C/D/E. Chỉ hiện D và E khi có người ở D hoặc E.
+  function kpiXemThongKe() {
+    var tu = document.getElementById('kpiTkTu').value, den = document.getElementById('kpiTkDen').value;
+    var box = document.getElementById('kpiTkKetQua');
+    box.innerHTML = '<span class="kpi-muted">Đang thống kê...</span>';
+    google.script.run
+      .withSuccessHandler(function (r) {
+        if (!r.success) { box.innerHTML = ''; return kpiLoi(r.message); }
+        var cot = ['A', 'B', 'C'];
+        if (r.tong.D > 0 || r.tong.E > 0) cot = cot.concat(['D', 'E']);
+        var o = function (x) { return x; };
+        var td = 'style="padding:8px;border-bottom:1px solid #eee;text-align:center"';
+        var th = 'style="padding:8px;border-bottom:2px solid #ccc;text-align:center;background:#fafafa"';
+        var html = '<table style="width:100%;border-collapse:collapse;font-size:14px"><tr>' +
+          '<th ' + th + '>Kỳ</th>' + cot.map(function (c) { return '<th ' + th + '>' + c + '</th>'; }).join('') +
+          '<th ' + th + '>Tổng</th></tr>';
+        function dong(d, dam) {
+          var b = dam ? 'font-weight:bold;' : '';
+          return '<tr><td style="padding:8px;border-bottom:1px solid #eee;' + b + '">' + kpiEsc(d.ky) + '</td>' +
+            cot.map(function (c) {
+              var pct = d.tong > 0 ? Math.round(d[c] / d.tong * 100) : 0;
+              return '<td ' + td + '>' + d[c] + ' (' + pct + '%)</td>';
+            }).join('') +
+            '<td ' + td + '>' + d.tong + '</td></tr>';
+        }
+        html += r.chiTiet.map(function (d) { return dong(d, false); }).join('');
+        if (r.chiTiet.length > 1) html += dong(r.tong, true);
+        html += '</table>';
+        box.innerHTML = html;
+      })
+      .withFailureHandler(function (e) { box.innerHTML = ''; kpiLoi(e.message); })
+      .kpiThongKe(tu, den, kpiMaNamHoc());
+  }
+
+  function kpiNapKyXuat() {
+    var sel = document.getElementById('kpiXuatKy');
+    if (sel.options.length || !kpiDuLieu) return;
+    sel.innerHTML = kpiDuLieu.kyList.map(function (k) { return '<option>' + k + '</option>'; }).join('');
+    sel.value = document.getElementById('kpiKy').value;
+  }
+
+  // Xuất xlsx cho mọi nhân viên của chức vụ đã chọn trong kỳ, nén thành một zip và tải về
+  function kpiXuatTatCa() {
+    var cv = document.getElementById('kpiXuatCV').value;
+    var ky = document.getElementById('kpiXuatKy').value;
+    var dsNV = kpiDuLieu.nhanVien.filter(function (n) { return n.chucVu === cv; });
+    if (!dsNV.length) return kpiLoi('Không có nhân viên thuộc chức vụ này');
+    var btn = document.getElementById('kpiXuatBtn');
+    var tt = document.getElementById('kpiXuatTrangThai');
+    var zip = new JSZip(), thanhCong = 0, loi = [], i = 0;
+    btn.disabled = true;
+
+    function buoc() {
+      if (i >= dsNV.length) {
+        if (!thanhCong) {
+          btn.disabled = false;
+          return kpiLoi(loi.length ? 'Không xuất được file nào. ' + loi.join('; ') : 'Không có nhân viên nào có KPI trong kỳ này.');
+        }
+        tt.textContent = 'Đang nén zip...';
+        zip.generateAsync({ type: 'blob' }).then(function (blob) {
+          var cvKhongDau = cv.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/\s+/g, '');
+          var so = ky.match(/\d+/g) || [];
+          var ten = 'KPI_' + cvKhongDau + '_T' + so[0] + '-' + so[1] + '.zip';
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = ten;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          btn.disabled = false;
+          tt.textContent = 'Xong: ' + thanhCong + ' file' + (loi.length ? '. Bỏ qua: ' + loi.join('; ') : '');
+        });
+        return;
+      }
+      var nv = dsNV[i];
+      tt.textContent = 'Đang xuất ' + (i + 1) + '/' + dsNV.length + ': ' + nv.hoTen;
+      google.script.run
+        .withSuccessHandler(function (r) {
+          if (r.success) {
+            var ten = r.fileName;
+            if (zip.file(ten)) ten = ten.replace(/\.xlsx$/, '_' + nv.maNV + '.xlsx');
+            zip.file(ten, r.base64, { base64: true });
+            thanhCong++;
+          }
+          else if (!r.skip) loi.push(nv.hoTen + ' (' + r.message + ')');
+          i++;
+          buoc();
+        })
+        .withFailureHandler(function (e) {
+          loi.push(nv.hoTen + ' (' + e.message + ')');
+          i++;
+          buoc();
+        })
+        .kpiXuatMauNhanVien(nv.maNV, ky, kpiMaNamHoc());
+    }
+    buoc();
+  }
+
+  // Tải file xlsx từ chuỗi base64
+  function kpiTaiXlsx(base64, tenFile) {
+    var bin = atob(base64);
+    var arr = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    var blob = new Blob([arr], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = tenFile;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  // Xuất bảng tổng hợp theo mẫu KPI_Final: điền điểm tháng của cả 3 chức vụ
+  function kpiXuatFinal() {
+    var ky = document.getElementById('kpiXuatKy').value;
+    var btn = document.getElementById('kpiFinalBtn');
+    var tt = document.getElementById('kpiFinalTrangThai');
+    btn.disabled = true;
+    tt.textContent = 'Đang xuất...';
+    google.script.run
+      .withSuccessHandler(function (r) {
+        btn.disabled = false;
+        if (!r.success) { tt.textContent = ''; return kpiLoi(r.message); }
+        kpiTaiXlsx(r.base64, r.fileName);
+        var msg = 'Xong: ' + r.coDiem + ' người có điểm (' + r.fileName + ').';
+        if (r.khongThayTrongMau.length) msg += ' Có điểm nhưng không có trong mẫu: ' + r.khongThayTrongMau.join(', ') + '.';
+        if (r.trungTen.length) msg += ' Trùng tên, cần kiểm tra: ' + r.trungTen.join(', ') + '.';
+        tt.textContent = msg;
+      })
+      .withFailureHandler(function (e) { btn.disabled = false; tt.textContent = ''; kpiLoi(e.message); })
+      .kpiXuatBangTongHop(ky, kpiMaNamHoc());
+  }
+
+  // Xuất excel của Nhân viên theo khối, dùng kỳ đang chọn ở tab Xuất
+  function kpiXuatKhoi() {
+    var khoi = document.getElementById('kpiKhoi').value;
+    var ky = document.getElementById('kpiXuatKy').value;
+    var btn = document.getElementById('kpiKhoiBtn');
+    var tt = document.getElementById('kpiKhoiTrangThai');
+    btn.disabled = true;
+    tt.textContent = 'Đang xuất...';
+    google.script.run
+      .withSuccessHandler(function (r) {
+        btn.disabled = false;
+        if (!r.success) { tt.textContent = ''; return kpiLoi(r.message); }
+        var bin = atob(r.base64);
+        var arr = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        var blob = new Blob([arr], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = r.fileName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        tt.textContent = 'Xong: ' + r.fileName;
+      })
+      .withFailureHandler(function (e) { btn.disabled = false; tt.textContent = ''; kpiLoi(e.message); })
+      .kpiXuatKhoiNhanVien(khoi, ky, kpiMaNamHoc());
+  }
+
+  // Vẽ lại toàn bộ form (chỉ khi thêm/xóa dòng, đổi NV/kỳ, chọn mẫu)
+  function kpiVe() {
+    var box = document.getElementById('kpiNoiDung');
+    var tong = document.getElementById('kpiTong');
+    var nut = document.getElementById('kpiLuuBtn');
+    if (!kpiChon) {
+      box.innerHTML = ''; tong.style.display = 'none'; nut.style.display = 'none';
+      return;
+    }
+    kpiNhom = (kpiDuLieu.config[kpiChon.chucVu] || {}).nhomKPI || [];
+    if (!kpiNhom.length) {
+      box.innerHTML = '<p class="kpi-muted">Chức vụ này chưa có cấu hình KPI trong KPI_CONFIG.</p>';
+      tong.style.display = 'none'; nut.style.display = 'none';
+      return;
+    }
+    var dsTh = kpiMuc.THUONG || (kpiMuc.THUONG = []);
+    var htmlThuong = '<div class="kpi-card"><h3>Thưởng (giải)</h3>' +
+      '<div class="kpi-muted" style="margin-bottom:8px">Cộng cho từng nhóm A không bị trừ điểm, tối đa 3 điểm mỗi nhóm.</div>' +
+      dsTh.map(function (m, i) { return kpiHtmlThuong({ ma: 'THUONG' }, m, i); }).join('') +
+      '<datalist id="dlThuong_THUONG"><option value="Giải"></datalist>' +
+      '<button class="kpi-btn kpi-btn-thuong" onclick="kpiThem(\'THUONG\', \'+\')">+ Thêm thưởng</button></div>';
+    box.innerHTML = htmlThuong + kpiNhom.map(function (g) {
+      var ds = kpiMuc[g.ma] || (kpiMuc[g.ma] = []);
+      var dsLoi = ds.map(function (m, i) { return kpiHtmlLoi(g, m, i); }).join('');
+      // Chip lỗi mẫu: bấm để thêm dòng lỗi, bấm lại để tăng số lượng (hoặc bỏ chọn nếu chỉ được 1 lần)
+      var chips = g.danhMucLoi.map(function (d, k) {
+        if (d.phanLoai !== '-') return '';
+        var vt = -1;
+        ds.forEach(function (m, i) { if (m.phanLoai === '-' && m.noiDung === d.noiDung) vt = i; });
+        var sl = vt >= 0 ? Number(ds[vt].soLuong) : 0;
+        return '<button class="kpi-chip' + (vt >= 0 ? ' on' : '') + '" onclick="kpiChip(\'' + g.ma + '\',' + k + ')">' +
+          kpiEsc(d.noiDung) + (sl > 1 ? ' ×' + sl : '') + '</button>';
+      }).join('');
+      var dl = '<datalist id="dlLoi_' + g.ma + '">' +
+        g.danhMucLoi.map(function (d) { return '<option value="' + kpiEsc(d.noiDung) + '">'; }).join('') + '</datalist>';
+      return '<div class="kpi-card"><h3>' + kpiEsc(g.ten) +
+        ' <span class="kpi-muted">(nền ' + g.diemNen + ')</span></h3>' +
+        '<div class="kpi-nhan">Lỗi</div>' +
+        '<div class="kpi-chips">' + chips +
+        '<button class="kpi-chip kpi-chip-khac" onclick="kpiThem(\'' + g.ma + '\', \'-\')">+ Dòng trống</button></div>' +
+        dsLoi +
+        dl +
+        '<div id="kpiCanh_' + g.ma + '" style="color:#c62828;font-size:13px;margin-top:8px">' + kpiLoiRangBuoc(g) + '</div>' +
+        '</div>';
+    }).join('');
+    tong.style.display = 'block';
+    nut.style.display = 'block';
+    kpiCapNhatTong();
+  }
+
+  // Dòng lỗi: nội dung, số lượng, điểm đơn vị, ghi chú
+  function kpiHtmlLoi(g, m, i) {
+    var a = "'" + g.ma + "'," + i;
+    return '<div class="kpi-row">' +
+      '<input list="dlLoi_' + g.ma + '" placeholder="Nội dung lỗi" value="' + kpiEsc(m.noiDung) + '" style="flex:1;min-width:140px"' +
+        ' oninput="kpiSua(' + a + ',\'noiDung\',this.value)" onchange="kpiChonMau(' + a + ',this.value)">' +
+      '<input type="number" min="1" title="Số lượng" value="' + m.soLuong + '" style="width:64px"' +
+        ' oninput="kpiSua(' + a + ',\'soLuong\',this.value)">' +
+      '<input type="number" step="0.5" title="Điểm đơn vị" value="' + m.diemDonVi + '" style="width:72px"' +
+        ' oninput="kpiSua(' + a + ',\'diemDonVi\',this.value)">' +
+      '<input placeholder="Ghi chú" value="' + kpiEsc(m.ghiChu) + '" style="flex:1;min-width:120px"' +
+        ' oninput="kpiSua(' + a + ',\'ghiChu\',this.value)">' +
+      '<button class="kpi-btn" onclick="kpiXoa(' + a + ')">✕</button></div>';
+  }
+
+  // Dòng thưởng (giải): chỉ nội dung và ghi chú, điểm cố định theo KPI_DIEM_GIAI
+  function kpiHtmlThuong(g, m, i) {
+    var a = "'" + g.ma + "'," + i;
+    return '<div class="kpi-row kpi-row-thuong">' +
+      '<input list="dlThuong_' + g.ma + '" placeholder="Nội dung giải" value="' + kpiEsc(m.noiDung) + '" style="flex:1;min-width:140px"' +
+        ' oninput="kpiSua(' + a + ',\'noiDung\',this.value)" onchange="kpiChonMau(' + a + ',this.value)">' +
+      '<input placeholder="Ghi chú" value="' + kpiEsc(m.ghiChu) + '" style="flex:1;min-width:120px"' +
+        ' oninput="kpiSua(' + a + ',\'ghiChu\',this.value)">' +
+      '<button class="kpi-btn" onclick="kpiXoa(' + a + ')">✕</button></div>';
+  }
+
+  // Bấm chip lỗi mẫu
+  function kpiChip(ma, k) {
+    var g = kpiNhom.filter(function (x) { return x.ma === ma; })[0];
+    if (!g) return;
+    var mau = g.danhMucLoi[k];
+    var ds = kpiMuc[ma];
+    var vt = -1;
+    ds.forEach(function (m, i) { if (m.phanLoai === '-' && m.noiDung === mau.noiDung) vt = i; });
+    kpiDoiChuaLuu = true;
+    if (vt >= 0) {
+      var gh = mau.gioiHanSoLuong;
+      if (gh && Number(ds[vt].soLuong) >= gh) ds.splice(vt, 1);   // đủ số lần cho phép: bấm lại để bỏ chọn
+      else ds[vt].soLuong = Number(ds[vt].soLuong) + 1;           // lỗi lặp lại: tăng số lượng
+    } else {
+      // Các lỗi cùng nhóm loại trừ (ví dụ <3c và >3c) chỉ giữ một
+      if (mau.nhomLoaiTru) {
+        g.danhMucLoi.forEach(function (d) {
+          if (d.nhomLoaiTru === mau.nhomLoaiTru) {
+            for (var i = ds.length - 1; i >= 0; i--) {
+              if (ds[i].phanLoai === '-' && ds[i].noiDung === d.noiDung) ds.splice(i, 1);
+            }
+          }
+        });
+      }
+      ds.push({ phanLoai: '-', noiDung: mau.noiDung, soLuong: 1, diemDonVi: mau.diemDonVi, ghiChu: '' });
+    }
+    kpiVe();
+  }
+
+  // Cập nhật giá trị khi gõ, KHÔNG vẽ lại form (giữ con trỏ), chỉ tính lại điểm
+  function kpiSua(ma, i, f, v) {
+    var m = kpiMuc[ma][i];
+    m[f] = (f === 'soLuong' || f === 'diemDonVi') ? Number(v) : v;
+    kpiDoiChuaLuu = true;
+    kpiCapNhatCanh(ma);
+    kpiCapNhatTong();
+  }
+
+  // Chọn mẫu trong danh mục: tự điền phân loại và điểm đơn vị (vẫn cho sửa)
+  function kpiChonMau(ma, i, v) {
+    kpiDoiChuaLuu = true;
+    var g = kpiNhom.filter(function (x) { return x.ma === ma; })[0];
+    if (!g) return;
+    var mau = g.danhMucLoi.filter(function (d) { return d.noiDung === v; })[0];
+    if (!mau) return;
+    var m = kpiMuc[ma][i];
+    m.phanLoai = mau.phanLoai;
+    m.diemDonVi = mau.diemDonVi;
+    kpiVe();
+  }
+
+  function kpiThem(ma, pl) {
+    kpiDoiChuaLuu = true;
+    kpiMuc[ma].push({ phanLoai: pl, noiDung: '', soLuong: 1, diemDonVi: pl === '+' ? KPI_DIEM_GIAI : 0, ghiChu: '' });
+    kpiVe();
+  }
+
+  function kpiXoa(ma, i) {
+    kpiDoiChuaLuu = true;
+    kpiMuc[ma].splice(i, 1);
+    kpiVe();
+  }
+
+  // Tính điểm real-time bằng expr-eval, không gọi server
+  // Mục thưởng có chữ "giải" luôn tính KPI_DIEM_GIAI điểm (khớp với KpiConfig.gs)
+  var KPI_REGEX_GIAI = /gi[aả]i/i;
+  var KPI_DIEM_GIAI = 3;
+  // Tổng KPI = KPI_HE_SO_A × tổng nhóm A + KPI_HE_SO_B × tổng nhóm B (khớp với KpiConfig.gs)
+  var KPI_HE_SO_A = 0.85;
+  var KPI_HE_SO_B = 0.15;
+
+  // Tổng KPI có hệ số (nhận diện nhóm theo chữ cái đầu của mã nhóm)
+  function kpiTongCoHeSo(diemNhom) {
+    var tongA = 0, tongB = 0;
+    Object.keys(diemNhom).forEach(function (ma) {
+      if (ma.charAt(0) === 'A') tongA += diemNhom[ma];
+      else if (ma.charAt(0) === 'B') tongB += diemNhom[ma];
+    });
+    var cfg = (kpiDuLieu.config[kpiChon.chucVu] || {});
+    var heA = cfg.heSoA != null ? cfg.heSoA : KPI_HE_SO_A;
+    var heB = cfg.heSoB != null ? cfg.heSoB : KPI_HE_SO_B;
+    return Math.round(tongA * heA + tongB * heB);
+  }
+  function kpiDiemDonVi(m) {
+    if (m.phanLoai === '+' && KPI_REGEX_GIAI.test(String(m.noiDung))) return KPI_DIEM_GIAI;
+    return Number(m.diemDonVi) || 0;
+  }
+
+  // Có mục khóa toàn bộ tổng KPI (khoaTongKPI) được chọn không
+  function kpiCoKhoaTongKPI() {
+    return kpiNhom.some(function (g) {
+      return (kpiMuc[g.ma] || []).some(function (m) {
+        return g.danhMucLoi.some(function (d) {
+          return d.khoaTongKPI && d.noiDung === String(m.noiDung).trim();
+        });
+      });
+    });
+  }
+
+  function kpiTinh() {
+    var diemNhom = {}, chiTiet = [];
+    // Tổng giải của cả nhân viên, cộng tối đa KPI_DIEM_GIAI cho mỗi nhóm A không bị trừ
+    var tongGiai = 0;
+    (kpiMuc.THUONG || []).forEach(function (m) {
+      tongGiai += (Number(m.soLuong) || 0) * kpiDiemDonVi(m);
+    });
+    tongGiai = Math.min(tongGiai, KPI_DIEM_GIAI);
+    kpiNhom.forEach(function (g) {
+      var loi = 0;
+      (kpiMuc[g.ma] || []).forEach(function (m) {
+        loi += (Number(m.soLuong) || 0) * kpiDiemDonVi(m);
+      });
+      var thuong = g.ma.charAt(0) === 'A' ? tongGiai : 0;
+      var d = 0;
+      try {
+        d = Number(kpiParser.parse(g.congThuc).evaluate({ diemNen: g.diemNen, tongLoi: loi, tongThuong: thuong })) || 0;
+      } catch (e) { d = 0; }
+      diemNhom[g.ma] = Math.round(d * 100) / 100;
+      chiTiet.push(g.ten + ': ' + diemNhom[g.ma] + ' (lỗi ' + loi + ', thưởng ' + thuong + ')');
+    });
+    var tong = kpiTongCoHeSo(diemNhom);
+    if (kpiCoKhoaTongKPI()) {
+      Object.keys(diemNhom).forEach(function (ma) { diemNhom[ma] = 0; });
+      tong = 0;
+      chiTiet.unshift('Thiếu từ 2.5 ngày công trở lên: không xét KPI tháng, tổng KPI về 0');
+    }
+    return { diemNhom: diemNhom, tong: Math.round(tong * 100) / 100, chiTiet: chiTiet };
+  }
+
+  function kpiCapNhatTong() {
+    var t = kpiTinh();
+    document.getElementById('kpiTong').innerHTML =
+      '<b>Tổng điểm KPI: ' + t.tong + '</b>' +
+      '<div class="kpi-muted" style="margin-top:6px">' + t.chiTiet.map(kpiEsc).join('<br>') + '</div>';
+  }
+
+  function kpiLuu() {
+    if (!kpiChon) return;
+    if (kpiDangTai) return kpiLoi('Đang tải dữ liệu, vui lòng chờ.');
+    for (var gi = 0; gi < kpiNhom.length; gi++) {
+      var loiRB = kpiLoiRangBuoc(kpiNhom[gi]);
+      if (loiRB) return kpiLoi(loiRB);
+    }
+    var t = kpiTinh();
+    var items = [];
+    kpiNhom.forEach(function (g) {
+      (kpiMuc[g.ma] || []).forEach(function (m) {
+        if (!String(m.noiDung).trim()) return;
+        items.push({
+          nhomKPI: g.ma, phanLoai: m.phanLoai, noiDung: String(m.noiDung).trim(),
+          soLuong: m.soLuong, diemDonVi: m.diemDonVi, ghiChu: m.ghiChu || ''
+        });
+      });
+    });
+    (kpiMuc.THUONG || []).forEach(function (m) {
+      if (!String(m.noiDung).trim()) return;
+      items.push({
+        nhomKPI: 'THUONG', phanLoai: '+', noiDung: String(m.noiDung).trim(),
+        soLuong: m.soLuong, diemDonVi: kpiDiemDonVi(m), ghiChu: m.ghiChu || ''
+      });
+    });
+    var nut = document.getElementById('kpiLuuBtn');
+    nut.disabled = true;
+    nut.textContent = 'Đang lưu...';
+    google.script.run
+      .withSuccessHandler(function (r) {
+        nut.disabled = false;
+        nut.textContent = 'Lưu KPI';
+        if (r.success) kpiDoiChuaLuu = false;
+        Swal.fire({ icon: r.success ? 'success' : 'error', text: r.message });
+      })
+      .withFailureHandler(function (e) { nut.disabled = false; nut.textContent = 'Lưu KPI'; kpiLoi(e.message); })
+      .saveKpiData({
+        maNamHoc: kpiMaNamHoc(), kyDanhGia: kpiKyVal(),
+        maNV: kpiChon.maNV, hoTen: kpiChon.hoTen, chucVu: kpiChon.chucVu,
+        items: items, diemNhom: t.diemNhom, tongDiem: t.tong
+      });
+  }
+</script>

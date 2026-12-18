@@ -57,6 +57,12 @@
         <div class="card-icon">📦</div>
         <p class="card-title">Đề nghị vật tư</p>
       </button>
+
+      <!-- Nút 6: Đánh giá KPI -->
+      <button class="menu-card" onclick="moChucNang('kpiPage')">
+        <div class="card-icon">📈</div>
+        <p class="card-title">Đánh giá KPI</p>
+      </button>
     </div>
   </div>
 
@@ -88,6 +94,12 @@
   <div id="dnvtPage" class="screen-page" style="display: none;">
     <button style="margin: 10px; padding: 8px 12px; border-radius: 20px;" onclick="veTrangChu()">⬅ Trang chủ</button>
     <?!= include('dnvt'); ?>
+  </div>
+
+  <!-- MÀN HÌNH 7: ĐÁNH GIÁ KPI -->
+  <div id="kpiPage" class="screen-page" style="display: none;">
+    <button style="margin: 10px; padding: 8px 12px; border-radius: 20px;" onclick="veTrangChu()">⬅ Trang chủ</button>
+    <?!= include('KpiPage'); ?>
   </div>
 
 <?!= include('Index_JS'); ?>

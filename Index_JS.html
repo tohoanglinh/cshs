@@ -12,6 +12,7 @@
     document.getElementById("nhanSuPage").style.display = "none";
     document.getElementById("trongTruaPage").style.display = "none";
     document.getElementById("dnvtPage").style.display = "none";
+    document.getElementById("kpiPage").style.display = "none";
 
     document.getElementById(pageId).style.display = "block";
     hienHeaderToTruong(true);
@@ -26,6 +27,8 @@
       taiDanhSachGVTrongTrua();
     } else if (pageId === 'dnvtPage' && typeof taiDanhSachDNVT === 'function') {
       taiDanhSachDNVT();
+    } else if (pageId === 'kpiPage' && typeof kpiKhoiTao === 'function') {
+      kpiKhoiTao();
     }
   }
 
@@ -35,6 +38,7 @@
     document.getElementById("nhanSuPage").style.display = "none";
     document.getElementById("trongTruaPage").style.display = "none";
     document.getElementById("dnvtPage").style.display = "none";
+    document.getElementById("kpiPage").style.display = "none";
     document.getElementById("mainPage").style.display = "block";
     hienHeaderToTruong(false);
   }

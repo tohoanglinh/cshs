@@ -1,0 +1,32 @@
+flowchart TD
+  Browser[Browser / teacher] --> Index[Index.html]
+  Index --> IndexJS[Index_JS.html]
+  IndexJS --> R[CSHS reports]
+  IndexJS --> TC[Gate duty]
+  IndexJS --> NS[Personnel]
+  IndexJS --> TT[Lunch duty]
+  IndexJS --> DNVT[Supply requests]
+  IndexJS --> KPI[KPI]
+
+  R -->|google.script.run| Code[Code.gs]
+  TC -->|google.script.run| Code
+  NS -->|google.script.run| Code
+  TT -->|google.script.run| Code
+  DNVT -->|google.script.run| Code
+  KPI -->|google.script.run| KS[KpiService.gs]
+
+  Code --> Route[moFileNamHoc / laySheetNamHoc]
+  KS --> Route
+  Route --> Props[(Script Properties CSHS_2627 / CSHS_2728)]
+  Route --> SS[(Year-specific Google Spreadsheet)]
+
+  SS --> BaoCao[BaoCao]
+  SS --> TrucCong[TrucCong]
+  SS --> DSGV[DSGV]
+  SS --> DanhMucLoi[DanhMucLoi]
+  SS --> TrongTrua[TrongTrua]
+  SS --> DNVTTab[DNVT_YYYY_MM]
+  SS --> KPITabs[KPI sheets]
+
+  KS --> Config[KpiConfig.gs]
+  Config --> Formula[Role and formula configuration]
