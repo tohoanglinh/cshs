@@ -10,19 +10,46 @@ var KPI_MAU_XUAT = {
 
 var KPI_FINAL = { ten: "KPI_Final", oThang: "H4", dongDau: 7, cotTen: 3, cotDiem: 9 };
 
-function kpiDonFileTam() {
+// Mỗi dự án chỉ được thu dọn file tạm do chính dự án đó tạo.
+function kpiTienToFileTam_() {
+  return "tmp_KPI_" + ScriptApp.getScriptId() + "_";
+}
+
+function kpiNhanFileTam_() {
+  return "CSHS KPI temporary export: " + ScriptApp.getScriptId();
+}
+
+function kpiDonFileTam_() {
   var n = 0;
   try {
-    var it = DriveApp.searchFiles('title contains "tmp_KPI_" and trashed = false');
+    var prefix = kpiTienToFileTam_();
+    var marker = kpiNhanFileTam_();
+    var it = DriveApp.searchFiles('title contains "' + prefix + '" and trashed = false');
     while (it.hasNext()) {
       var f = it.next();
-      if (Date.now() - f.getDateCreated().getTime() > 3600000) {
+      if (f.getName().indexOf(prefix) === 0 && f.getDescription() === marker &&
+          Date.now() - f.getDateCreated().getTime() > 3600000) {
         f.setTrashed(true);
         n++;
       }
     }
   } catch (e) {}
   return n;
+}
+
+// Chế độ riêng cho QA: dùng mẫu trong đúng bảng tính năm học, không đọc mẫu thật.
+// Không khai báo thuộc tính thì giữ nguyên các mẫu hiện có.
+function kpiCauHinhMauXuat_(chucVu, maNamHoc) {
+  var cfg = KPI_MAU_XUAT[chucVu];
+  if (!cfg) return null;
+  var mode = PropertiesService.getScriptProperties().getProperty("KPI_EXPORT_TEMPLATE_SOURCE");
+  if (!mode) return cfg;
+  if (mode !== "YEAR_WORKBOOK") throw new Error("Nguồn mẫu KPI không hợp lệ.");
+  var names = {"Nhân viên": "KPI_Mau_NV", "Nhóm trưởng": "KPI_Mau_NT", "Tổ trưởng": "KPI_Mau_TT"};
+  var ss = moFileNamHoc(maNamHoc);
+  var sh = ss.getSheetByName(names[chucVu]);
+  if (!sh) throw new Error("Thiếu tab mẫu KPI '" + names[chucVu] + "' trong bảng tính năm học.");
+  return Object.assign({}, cfg, {fileId: ss.getId(), gid: sh.getSheetId()});
 }
 
 function kpiMapLopTheoTen(maNamHoc) {
@@ -43,11 +70,11 @@ function kpiMapLopTheoTen(maNamHoc) {
 function kpiXuatMauNhanVien(maNV, kyDanhGia, maNamHoc) {
   try {
     requirePeriod_(maNamHoc, kyDanhGia);
-    kpiDonFileTam();
+    kpiDonFileTam_();
     var nv = kpiDocNhanVienDayDu(maNamHoc, maNV);
     if (!nv) return { success: false, skip: true, message: "không có trong DSGV" };
 
-    var cfg = KPI_MAU_XUAT[nv.chucVu];
+    var cfg = kpiCauHinhMauXuat_(nv.chucVu, maNamHoc);
     if (!cfg) return { success: false, message: "chưa có mẫu cho " + nv.chucVu };
 
     var nhomCfg = (KPI_CONFIG[nv.chucVu] || {}).nhomKPI || [];
@@ -70,8 +97,9 @@ function kpiXuatMauNhanVien(maNV, kyDanhGia, maNamHoc) {
     var row = {};
     h.forEach(function(ten, j) { row[ten] = dataTH[idxRow][j]; });
 
-    var copy = DriveApp.getFileById(cfg.fileId).makeCopy("tmp_KPI_" + nv.maNV + "_" + Date.now());
+    var copy = DriveApp.getFileById(cfg.fileId).makeCopy(kpiTienToFileTam_() + nv.maNV + "_" + Date.now());
     try {
+      copy.setDescription(kpiNhanFileTam_());
       var ss = SpreadsheetApp.openById(copy.getId());
       var tables = ss.getSheets();
       var mau = tables.filter(function(t) { return t.getSheetId() === cfg.gid; })[0] || tables[0];
@@ -116,13 +144,14 @@ function kpiXuatMauNhanVien(maNV, kyDanhGia, maNamHoc) {
 function kpiXuatKhoiNhanVien(khoi, kyDanhGia, maNamHoc) {
   try {
     requirePeriod_(maNamHoc, kyDanhGia);
-    kpiDonFileTam();
+    kpiDonFileTam_();
     var srcSheet = kpiLaySheet(maNamHoc, KPI_TONGHOP["Nhân viên"]);
     var mapLop = kpiMapLopTheoTen(maNamHoc);
 
-    var tmp = SpreadsheetApp.create("tmp_KPI_Khoi" + khoi + "_" + Date.now());
+    var tmp = SpreadsheetApp.create(kpiTienToFileTam_() + "Khoi" + khoi + "_" + Date.now());
     var tmpId = tmp.getId();
     try {
+      DriveApp.getFileById(tmpId).setDescription(kpiNhanFileTam_());
       var copied = srcSheet.copyTo(tmp);
       copied.setName("KPI_TH_NV");
       tmp.getSheets().forEach(function(t) {
@@ -166,7 +195,7 @@ function kpiXuatKhoiNhanVien(khoi, kyDanhGia, maNamHoc) {
 function kpiXuatBangTongHop(kyDanhGia, maNamHoc) {
   try {
     requirePeriod_(maNamHoc, kyDanhGia);
-    kpiDonFileTam();
+    kpiDonFileTam_();
     var mauSheet = moFileNamHoc(maNamHoc).getSheetByName(KPI_FINAL.ten);
     if (!mauSheet) return { success: false, message: "Thiếu tab '" + KPI_FINAL.ten + "' trong file năm học" };
 
@@ -187,9 +216,10 @@ function kpiXuatBangTongHop(kyDanhGia, maNamHoc) {
       });
     });
 
-    var tmp = SpreadsheetApp.create("tmp_KPI_Final_" + Date.now());
+    var tmp = SpreadsheetApp.create(kpiTienToFileTam_() + "Final_" + Date.now());
     var tmpId = tmp.getId();
     try {
+      DriveApp.getFileById(tmpId).setDescription(kpiNhanFileTam_());
       var copied = mauSheet.copyTo(tmp);
       copied.setName(KPI_FINAL.ten);
       tmp.getSheets().forEach(function(t) { if (t.getSheetId() !== copied.getSheetId()) tmp.deleteSheet(t); });

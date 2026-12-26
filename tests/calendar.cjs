@@ -142,3 +142,49 @@ reportRequests[4].fail('QA offline');
 assert.match(reportEls.listBaoCao.innerHTML,/Không thể tải báo cáo/);
 assert.equal(renderedReports,2);
 console.log('Calendar, write guards, syntax and manifest passed',process.env.TZ);
+
+// KPI exports must never trash another project's files, legacy files or
+// unmarked files, even when Drive returns them in a matching search.
+vm.runInContext(fs.readFileSync('KpiExport.gs','utf8'),ctx);
+ctx.ScriptApp = {getScriptId:()=> 'qa_script'};
+const prefix = ctx.kpiTienToFileTam_(), marker = ctx.kpiNhanFileTam_();
+const trashed = [];
+const items = [
+  {name:prefix+'own', desc:marker, age:3600001},
+  {name:prefix+'fresh', desc:marker, age:1000},
+  {name:'tmp_KPI_other_script_old', desc:'CSHS KPI temporary export: other_script', age:7200000},
+  {name:prefix+'unmarked', desc:'', age:7200000},
+  {name:'tmp_KPI_legacy', desc:'', age:7200000},
+  {name:'not-a-temp-'+prefix+'own',desc:marker,age:7200000}
+];
+ctx.DriveApp = {searchFiles(query) {
+  assert.ok(query.includes(prefix));
+  let i=0;
+  return {hasNext:()=>i<items.length,next(){
+    const x=items[i++];
+    return {getName:()=>x.name,getDescription:()=>x.desc,
+      getDateCreated:()=>new Date(Date.now()-x.age),setTrashed:v=>{assert.equal(v,true);trashed.push(x.name);}};
+  }};
+}};
+assert.equal(ctx.kpiDonFileTam_(),1);
+assert.deepEqual(trashed,[prefix+'own']);
+let mode = null;
+ctx.PropertiesService = {getScriptProperties:()=>({getProperty:key=>{
+  assert.equal(key,'KPI_EXPORT_TEMPLATE_SOURCE');return mode;
+}})};
+let targetTab=null;
+ctx.moFileNamHoc = y=>{assert.equal(y,'2627');return {
+  getId:()=> 'synthetic-qa-book', getSheetByName:name=>name===targetTab?{getSheetId:()=>42}:null
+}};
+assert.equal(ctx.kpiCauHinhMauXuat_('Nhân viên','2627'),ctx.KPI_MAU_XUAT['Nhân viên']);
+mode='YEAR_WORKBOOK';
+assert.throws(()=>ctx.kpiCauHinhMauXuat_('Nhân viên','2627'),/Thiếu tab mẫu KPI/);
+targetTab='KPI_Mau_NV';
+const qaCfg=ctx.kpiCauHinhMauXuat_('Nhân viên','2627');
+assert.equal(qaCfg.fileId,'synthetic-qa-book');
+assert.equal(qaCfg.gid,42);
+assert.equal(qaCfg.dongA,ctx.KPI_MAU_XUAT['Nhân viên'].dongA);
+assert.notEqual(ctx.KPI_MAU_XUAT['Nhân viên'].fileId,qaCfg.fileId);
+mode='unknown';
+assert.throws(()=>ctx.kpiCauHinhMauXuat_('Nhân viên','2627'),/Nguồn mẫu KPI không hợp lệ/);
+console.log('KPI export project isolation and fail-closed QA template routing passed');
