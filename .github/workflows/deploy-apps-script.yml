@@ -34,13 +34,21 @@ jobs:
           test -n "$GAS_SCRIPT_ID"
           test -n "$CLASP_CREDENTIALS"
           umask 077
-          trap 'rm -f "$HOME/.clasprc.json"; rm -rf "$stage"' EXIT
+          [[ "$GAS_SCRIPT_ID" =~ ^[A-Za-z0-9_-]+$ ]] || { echo '::error::Invalid Apps Script ID.'; exit 1; }
           stage=$(mktemp -d)
+          trap 'rm -rf "$stage"' EXIT
+          export HOME="$stage/home"
+          mkdir -p "$HOME" "$stage/source"
           printf '%s' "$CLASP_CREDENTIALS" > "$HOME/.clasprc.json"
-          node -e 'JSON.parse(require("fs").readFileSync(process.env.HOME+"/.clasprc.json","utf8"))'
+          unset CLASP_CREDENTIALS
+          node -e 'try { const token=JSON.parse(require("fs").readFileSync(process.env.HOME+"/.clasprc.json","utf8")).tokens["cshs-ci"]; if (!token?.refresh_token) throw Error(); } catch { console.error("Missing valid cshs-ci profile"); process.exit(1); }'
           for f in *.gs; do node --check < "$f"; done
           node -e 'JSON.parse(require("fs").readFileSync("appsscript.json","utf8"))'
-          cp -- *.gs *.html appsscript.json "$stage/"
-          cd "$stage"
+          cp -- *.gs *.html appsscript.json "$stage/source/"
+          cd "$stage/source"
           node -e 'require("fs").writeFileSync(".clasp.json",JSON.stringify({scriptId:process.env.GAS_SCRIPT_ID,rootDir:"."}))'
-          clasp push --force
+          if ! clasp --user cshs-ci push --force >"$stage/clasp.log" 2>&1; then
+            echo '::error::CSHS upload failed; raw clasp logs withheld for security.'
+            exit 1
+          fi
+          echo 'CSHS HEAD uploaded.'
