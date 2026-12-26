@@ -19,7 +19,15 @@ function bcTaoKhoangNgayLoc_(filter) {
 
 /** Lưu báo cáo CSHS mới (10 cột) vào tab BaoCao. */
 function bcLuuBaoCao(data) {
-  try {
+  return cshsWithWriteLock_(function() { try {
+    if (!data || !data.maNamHoc || !data.lop || !data.ngay) {
+      return cshsFailure_("Thiếu năm học, ngày hoặc lớp.");
+    }
+    var ngayKiemTra = parseNgayYYYYMMDD(data.ngay);
+    if (!ngayKiemTra || isNaN(ngayKiemTra.getTime())) {
+      return cshsFailure_("Ngày báo cáo không hợp lệ.");
+    }
+
     var sheet = laySheetNamHoc(data.maNamHoc, "BaoCao");
 
     function gopNoiDung(arrChips, ghiChu) {
@@ -59,10 +67,10 @@ function bcLuuBaoCao(data) {
       SpreadsheetApp.BorderStyle.SOLID
     );
 
-    return "Gửi báo cáo thành công!";
+    return cshsSuccess_("Gửi báo cáo thành công!");
   } catch (error) {
-    return "Lỗi: " + error.toString();
-  }
+    return cshsFailure_("Không thể lưu báo cáo: " + error.toString());
+  } });
 }
 
 /** Tra cứu danh sách báo cáo CSHS theo bộ lọc ngày/lớp (mới nhất trước). */
@@ -75,6 +83,11 @@ function bcLayDanhSach(filter) {
     var khoang = bcTaoKhoangNgayLoc_(filter);
     var lopFilter = filter.lop ? filter.lop.toString().trim() : "";
     var result = [];
+    function escapeHtml_(value) {
+      return String(value == null ? "" : value).replace(/[&<>"']/g, function(ch) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+      });
+    }
 
     for (var i = 1; i < data.length; i++) {
       var row = data[i];
@@ -102,7 +115,7 @@ function bcLayDanhSach(filter) {
       ];
       muc.forEach(function(item) {
         if (item[1] && item[1].toString().trim() !== "") {
-          chiTietHTML.push("<b>" + item[0] + ":</b> " + item[1]);
+          chiTietHTML.push("<b>" + escapeHtml_(item[0]) + ":</b> " + escapeHtml_(item[1]));
           chiTietText.push("• " + item[0] + ": " + item[1]);
         }
       });
@@ -185,27 +198,32 @@ function bcLayThongKe(filter) {
 
 /** Xóa 1 dòng báo cáo theo rowIndex. */
 function bcXoaMot(rowIndex, maNamHoc) {
-  try {
+  return cshsWithWriteLock_(function() { try {
+    rowIndex = Number(rowIndex);
+    if (!isFinite(rowIndex) || rowIndex < 2 || Math.floor(rowIndex) !== rowIndex) {
+      return cshsFailure_("Dòng báo cáo không hợp lệ.");
+    }
     var sheet = laySheetNamHoc(maNamHoc, "BaoCao");
+    if (rowIndex > sheet.getLastRow()) return cshsFailure_("Không tìm thấy báo cáo cần xóa.");
     sheet.deleteRow(rowIndex);
-    return "Đã xóa báo cáo thành công!";
+    return cshsSuccess_("Đã xóa báo cáo thành công!");
   } catch (error) {
-    return "Lỗi khi xóa: " + error.toString();
-  }
+    return cshsFailure_("Không thể xóa báo cáo: " + error.toString());
+  } });
 }
 
 /** Xóa hàng loạt báo cáo khớp bộ lọc hiện tại. */
 function bcXoaTheoBoLoc(filter) {
-  try {
+  return cshsWithWriteLock_(function() { try {
     var sheet = laySheetNamHoc(filter.maNamHoc, "BaoCao");
     var list = bcLayDanhSach(filter);
-    if (list.length === 0) return "Không có báo cáo nào để xóa!";
+    if (list.length === 0) return cshsFailure_("Không có báo cáo nào để xóa.");
     list.sort(function(a, b) { return b.rowIndex - a.rowIndex; });
     list.forEach(function(item) { sheet.deleteRow(item.rowIndex); });
-    return "Đã xóa " + list.length + " báo cáo!";
+    return cshsSuccess_("Đã xóa " + list.length + " báo cáo!");
   } catch (error) {
-    return "Lỗi: " + error.toString();
-  }
+    return cshsFailure_("Không thể xóa báo cáo: " + error.toString());
+  } });
 }
 
 /** Đọc danh mục lỗi dạng thẻ chọn nhanh từ tab DanhMucLoi. */
@@ -234,6 +252,7 @@ function bcLayDanhMucLoi(maNamHoc) {
 
 /** Xuất báo cáo CSHS ra sheet tạm rồi trả về link tải Excel/PDF. */
 function bcXuatFile(filter, dinhDang) {
+  return cshsWithWriteLock_(function() {
   var ss = moFileNamHoc(filter.maNamHoc);
   var sheet = ss.getSheetByName("BaoCao");
   var dataFull = sheet.getDataRange().getValues();
@@ -325,4 +344,5 @@ function bcXuatFile(filter, dinhDang) {
     fileName: baseFileName + (dinhDang === "pdf" ? ".pdf" : ".xlsx"),
     maNamHoc: filter.maNamHoc || MA_NAM_HOC_MAC_DINH
   };
+  });
 }

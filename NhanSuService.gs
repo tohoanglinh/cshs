@@ -39,7 +39,10 @@ function nsLayCotKhoa_(headers) {
 
 /** Thêm mới hoặc cập nhật một nhân sự trên tab DSGV (bảo toàn cột công thức). */
 function nsLuu(maNamHoc, rowValues, rowNum) {
-  try {
+  return cshsWithWriteLock_(function() { try {
+    if (!maNamHoc || !Array.isArray(rowValues) || rowValues.length === 0) {
+      return { success: false, message: "Dữ liệu nhân sự không hợp lệ." };
+    }
     var ss = moFileNamHoc(maNamHoc);
     var sheet = ss.getSheetByName("DSGV");
     if (!sheet) return { success: false, message: "Không tìm thấy tab DSGV!" };
@@ -74,20 +77,24 @@ function nsLuu(maNamHoc, rowValues, rowNum) {
     return { success: true, message: "Thêm mới thành công!" };
   } catch (err) {
     return { success: false, message: "Lỗi hệ thống: " + err.toString() };
-  }
+  } });
 }
 
 /** Xóa một dòng nhân sự khỏi tab DSGV. */
 function nsXoa(maNamHoc, rowNum) {
-  try {
+  return cshsWithWriteLock_(function() { try {
+    rowNum = Number(rowNum);
+    if (!isFinite(rowNum) || rowNum <= 1 || Math.floor(rowNum) !== rowNum) {
+      return { success: false, message: "Dòng nhân sự cần xóa không hợp lệ." };
+    }
     var ss = moFileNamHoc(maNamHoc);
     var sheet = ss.getSheetByName("DSGV");
-    if (sheet && rowNum > 1) {
+    if (sheet && rowNum <= sheet.getLastRow()) {
       sheet.deleteRow(rowNum);
       return { success: true, message: "Xóa thành công!" };
     }
     return { success: false, message: "Lỗi dòng cần xóa!" };
   } catch (err) {
     return { success: false, message: "Lỗi hệ thống: " + err.toString() };
-  }
+  } });
 }

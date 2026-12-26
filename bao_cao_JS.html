@@ -149,10 +149,15 @@
 
     google.script.run
       .withSuccessHandler(function(res) {
+        if (!res || !res.success) {
+          Swal.fire({ icon: 'error', title: 'Lỗi gửi báo cáo!', text: (res && res.message) || 'Không thể lưu báo cáo.', confirmButtonColor: '#d33' });
+          moKhoaNut();
+          return;
+        }
         Swal.fire({
           icon: 'success',
           title: 'Thành công!',
-          text: res || 'Gửi báo cáo thành công!',
+          text: res.message || 'Gửi báo cáo thành công!',
           confirmButtonColor: '#2e7d32',
           confirmButtonText: 'Đồng ý'
         });
@@ -287,10 +292,15 @@
 
       google.script.run
         .withSuccessHandler(function(res) {
+          if (!res || !res.success) {
+            Swal.fire({ icon: 'error', title: 'Lỗi khi xóa!', text: (res && res.message) || 'Không thể xóa báo cáo.', confirmButtonColor: '#d33' });
+            khoiPhuc();
+            return;
+          }
           Swal.fire({
             icon: 'success',
             title: 'Thành công!',
-            text: res || 'Xóa báo cáo thành công!',
+            text: res.message || 'Xóa báo cáo thành công!',
             confirmButtonColor: '#2e7d32',
             confirmButtonText: 'Đồng ý'
           });
@@ -411,7 +421,7 @@
         if (!confirmFinal.isConfirmed) return;
         google.script.run
           .withSuccessHandler(function(msg) {
-            Swal.fire({ icon: 'info', title: 'Thông báo', text: msg, confirmButtonColor: '#1b8754', confirmButtonText: 'Đồng ý' });
+            Swal.fire({ icon: msg && msg.success ? 'success' : 'error', title: msg && msg.success ? 'Đã xóa' : 'Lỗi', text: (msg && msg.message) || 'Không thể xóa báo cáo.', confirmButtonColor: '#1b8754', confirmButtonText: 'Đồng ý' });
             bcTraCuuData();
           })
           .bcXoaTheoBoLoc(bcLayBoLoc());

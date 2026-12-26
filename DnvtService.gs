@@ -331,7 +331,7 @@ function dvTuDongGianHang_(sheet, ct) {
 
 /** Cập nhật ngân sách dự trù cả năm học trong Template_DNVT. */
 function dvLuuNganSachDuTru(maNamHoc, giaTriMoi) {
-  try {
+  return cshsWithWriteLock_(function() { try {
     var giaTri = Number(giaTriMoi);
     if (isNaN(giaTri) || giaTri < 0) {
       return { success: false, message: "Giá trị ngân sách không hợp lệ!" };
@@ -352,12 +352,12 @@ function dvLuuNganSachDuTru(maNamHoc, giaTriMoi) {
     return { success: true, message: "Đã cập nhật ngân sách dự trù!", budget: giaTri };
   } catch (err) {
     return { success: false, message: "Lỗi: " + err.toString() };
-  }
+  } });
 }
 
 /** Lưu (gộp thêm) danh sách mặt hàng vào phiếu của tháng. */
 function dvLuuDeNghi(data) {
-  try {
+  return cshsWithWriteLock_(function() { try {
     if (!data || !data.thangSuDung) return { success: false, message: "Vui lòng chọn Tháng sử dụng!" };
     if (!data.danhSachMatHang || data.danhSachMatHang.length === 0) {
       return { success: false, message: "Vui lòng thêm ít nhất 1 mặt hàng trước khi lưu!" };
@@ -366,6 +366,16 @@ function dvLuuDeNghi(data) {
     var parts = data.thangSuDung.split("-");
     var nam = parseInt(parts[0], 10);
     var thang = parseInt(parts[1], 10);
+    if (!/^\d{4}-\d{2}$/.test(data.thangSuDung) || !isFinite(nam) || !isFinite(thang) || thang < 1 || thang > 12) {
+      return { success: false, message: "Tháng sử dụng không hợp lệ." };
+    }
+    data.danhSachMatHang.forEach(function(item) {
+      var soLuong = Number(item && item.soLuong);
+      var donGia = Number(item && item.donGia);
+      if (!item || !String(item.tenMatHang || "").trim() || !isFinite(soLuong) || soLuong <= 0 || !isFinite(donGia) || donGia < 0) {
+        throw new Error("Mặt hàng, số lượng hoặc đơn giá không hợp lệ.");
+      }
+    });
 
     var sheet = dvLayHoacTaoSheet_(data.maNamHoc, nam, thang);
     var ct = dvLayCauTrucBang_(sheet);
@@ -380,7 +390,7 @@ function dvLuuDeNghi(data) {
     };
   } catch (err) {
     return { success: false, message: "Lỗi: " + err.toString() };
-  }
+  } });
 }
 
 /** Lấy danh sách mặt hàng và ngân sách của 1 tháng ("yyyy-MM"). */
@@ -427,7 +437,7 @@ function dvLayTheoThang(maNamHoc, thangSuDung) {
 
 /** Xóa 1 mặt hàng đã lưu khỏi phiếu tháng. */
 function dvXoaMatHang(maNamHoc, thangSuDung, viTriDong) {
-  try {
+  return cshsWithWriteLock_(function() { try {
     var tim = dvTimDongMatHang_(maNamHoc, thangSuDung, viTriDong);
     if (tim.loi) return { success: false, message: tim.loi };
 
@@ -439,12 +449,12 @@ function dvXoaMatHang(maNamHoc, thangSuDung, viTriDong) {
     return { success: true, message: "Đã xóa mặt hàng khỏi phiếu!", nganSach: nganSach };
   } catch (err) {
     return { success: false, message: "Lỗi: " + err.toString() };
-  }
+  } });
 }
 
 /** Sửa 1 mặt hàng đã lưu trên phiếu tháng (có đối chiếu tên cũ). */
 function dvSuaMatHang(maNamHoc, thangSuDung, viTriDong, duLieuMoi, tenCu) {
-  try {
+  return cshsWithWriteLock_(function() { try {
     if (!duLieuMoi || !duLieuMoi.tenMatHang || duLieuMoi.tenMatHang.toString().trim() === "") {
       return { success: false, message: "Tên mặt hàng không được để trống!" };
     }
@@ -481,7 +491,7 @@ function dvSuaMatHang(maNamHoc, thangSuDung, viTriDong, duLieuMoi, tenCu) {
     return { success: true, message: "Đã cập nhật mặt hàng!", nganSach: nganSach };
   } catch (err) {
     return { success: false, message: "Lỗi: " + err.toString() };
-  }
+  } });
 }
 
 /** Xuất Excel/PDF trực tiếp sheet phiếu DNVT của tháng đang chọn. */

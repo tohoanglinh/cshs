@@ -9,6 +9,29 @@
 
 var MA_NAM_HOC_MAC_DINH = "2627";
 
+/** Chạy một thao tác ghi trong script lock để tránh ghi đè khi có nhiều người dùng. */
+function cshsWithWriteLock_(work) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    return work();
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function cshsSuccess_(message, extra) {
+  var result = { success: true, message: message || "" };
+  if (extra) Object.keys(extra).forEach(function(key) { result[key] = extra[key]; });
+  return result;
+}
+
+function cshsFailure_(message, extra) {
+  var result = { success: false, message: message || "Đã xảy ra lỗi." };
+  if (extra) Object.keys(extra).forEach(function(key) { result[key] = extra[key]; });
+  return result;
+}
+
 /** Mở file Google Sheet của năm học tương ứng từ Script Properties. */
 function moFileNamHoc(maNamHoc) {
   var ma = (maNamHoc || MA_NAM_HOC_MAC_DINH).toString().trim();
@@ -160,7 +183,7 @@ function sapXepTenLop(a, b) {
     if (chuA !== chuB) return chuA < chuB ? -1 : 1;
 
     var soA = ma[3] === "" ? 0 : parseInt(ma[3], 10);
-    var soB = ma[3] === "" ? 0 : parseInt(mb[3], 10);
+    var soB = mb[3] === "" ? 0 : parseInt(mb[3], 10);
     return soA - soB;
   }
 

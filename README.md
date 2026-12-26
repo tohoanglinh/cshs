@@ -19,7 +19,7 @@ https://docs.google.com/spreadsheets/d/AbC123XyzID_NAM_O_DAY/edit
                                               đây là ID
 ```
 
-## 2. Trong MỖI file, tạo đúng 4 tab với tên chính xác (phân biệt hoa/thường)
+## 2. Trong MỖI file, chuẩn bị các tab với tên chính xác (phân biệt hoa/thường)
 
 ### Tab `BaoCao`
 Dòng 1 là tiêu đề, dữ liệu bắt đầu từ dòng 2, script tự ghi:
@@ -40,8 +40,9 @@ Dòng 1 là tiêu đề, dữ liệu bắt đầu từ dòng 2, script tự ghi:
 đầu tiên lưu lịch trực — không bắt buộc tạo tay.
 
 ### Tab `DSGV` (danh sách giáo viên/nhân sự)
-Giữ nguyên các cột bạn đang dùng ở sheet `DSGV_2627`/`DSGV_2526` cũ (copy y
-nguyên header + dữ liệu qua). Lưu ý bắt buộc:
+Giữ nguyên các cột bạn đang dùng ở các sheet danh sách nhân sự cũ (copy y
+nguyên header + dữ liệu qua). Đây là nguồn dữ liệu dùng chung cho Nhân sự,
+Trực cổng, Báo cáo và Trông trưa. Lưu ý bắt buộc:
 - Phải có **1 cột tên đúng là "Lớp"** (hoặc "lop") — dùng để hệ thống tự suy
   ra danh sách lớp cho tab Báo cáo, Trực cổng & Trông trưa.
 - Nên có **1 cột tên chứa "Bộ phận"** (VD: GVCN, HC, NK, TPT...) — dùng để

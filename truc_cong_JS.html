@@ -271,10 +271,14 @@
   function tcThucHienLuu_(dataLuu) {
     google.script.run
       .withSuccessHandler(function(msg) {
+        if (!msg || !msg.success) {
+          Swal.fire({ icon: 'error', title: 'Lỗi khi lưu!', text: (msg && msg.message) || 'Không thể lưu lịch trực.', confirmButtonColor: '#d33' });
+          return;
+        }
         Swal.fire({
           icon: 'success',
           title: 'Thành công!',
-          text: msg || 'Đã lưu lịch phân công trực cổng thành công!',
+          text: msg.message || 'Đã lưu lịch phân công trực cổng thành công!',
           confirmButtonColor: '#2e7d32',
           confirmButtonText: 'Đồng ý'
         });

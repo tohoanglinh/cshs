@@ -43,7 +43,13 @@ function tcLayDuLieu(tuNgayStr, maNamHoc) {
 
 /** Lưu hoặc cập nhật lịch trực cổng theo từng ngày vào tab TrucCong. */
 function tcLuuLich(data, maNamHoc) {
-  try {
+  return cshsWithWriteLock_(function() { try {
+    if (!Array.isArray(data) || data.length === 0) return { success: false, message: "Lịch trực không có dữ liệu." };
+    data.forEach(function(row) {
+      if (!row || !/^\d{4}-\d{2}-\d{2}$/.test(String(row.ngay || ""))) {
+        throw new Error("Ngày trực không hợp lệ.");
+      }
+    });
     var ss = moFileNamHoc(maNamHoc);
     var sheet = ss.getSheetByName("TrucCong");
 
@@ -74,8 +80,8 @@ function tcLuuLich(data, maNamHoc) {
       }
     });
 
-    return "Lưu lịch trực thành công!";
+    return { success: true, message: "Lưu lịch trực thành công!" };
   } catch (err) {
-    return "Lỗi: " + err.toString();
-  }
+    return { success: false, message: "Không thể lưu lịch trực: " + err.toString() };
+  } });
 }

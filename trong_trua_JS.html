@@ -602,11 +602,17 @@
 
     google.script.run
       .withSuccessHandler(function(msg) {
+        if (!msg || !msg.success) {
+          btn.disabled = false;
+          btn.innerText = '💾 Lưu';
+          Swal.fire({ icon: 'error', title: 'Lỗi khi lưu!', text: (msg && msg.message) || 'Không thể lưu danh sách trông trưa.', confirmButtonColor: '#d33' });
+          return;
+        }
         btn.disabled = false;
         btn.innerText = '💾 Lưu';
         ttDanhSachNgayGoc = JSON.parse(JSON.stringify(ttDanhSachNgayHienTai));
         ttTaiDanhSachThang_();
-        Swal.fire({ icon: 'success', title: 'Thành công!', text: msg || 'Đã lưu danh sách trông trưa!', confirmButtonColor: '#1b8754', confirmButtonText: 'Đồng ý' });
+        Swal.fire({ icon: 'success', title: 'Thành công!', text: msg.message || 'Đã lưu danh sách trông trưa!', confirmButtonColor: '#1b8754', confirmButtonText: 'Đồng ý' });
       })
       .withFailureHandler(function(err) {
         btn.disabled = false;

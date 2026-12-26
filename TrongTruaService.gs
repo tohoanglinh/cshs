@@ -2,7 +2,7 @@
    MODULE TRÔNG TRƯA (Prefix: tt)
    --------------------------------------------------------------------------
    - Dữ liệu chấm công lưu tại tab "TrongTrua" (tự tạo nếu chưa có).
-   - Danh sách nhân sự đọc từ tab "DsTrongTrua".
+   - Danh sách nhân sự đọc từ tab "DSGV".
    - Ngày nghỉ lưu tại tab "NgayNghiTrongTrua" (tự tạo nếu chưa có).
    ========================================================================== */
 
@@ -58,7 +58,10 @@ function ttLayNgayNghi(maNamHoc) {
 
 /** Thêm ngày nghỉ trong khoảng [tuNgayStr, denNgayStr] và xóa lịch đã xếp vào các ngày đó. */
 function ttThemNgayNghi(tuNgayStr, denNgayStr, lyDo, maNamHoc) {
-  try {
+  return cshsWithWriteLock_(function() { try {
+    if (!parseNgayYYYYMMDD(tuNgayStr) || !parseNgayYYYYMMDD(denNgayStr) || tuNgayStr > denNgayStr) {
+      return { success: false, message: "Khoảng ngày nghỉ không hợp lệ." };
+    }
     var ss = moFileNamHoc(maNamHoc);
     var sheet = ttLayHoacTaoSheetNgayNghi_(ss);
     var daCo = ttLayMapNgayNghi_(ss);
@@ -118,12 +121,13 @@ function ttThemNgayNghi(tuNgayStr, denNgayStr, lyDo, maNamHoc) {
     return { success: true, message: msg, soDongXoa: soDongXoa, dsNgayNghi: ttDocNgayNghi_(ss) };
   } catch (err) {
     return { success: false, message: err.toString() };
-  }
+  } });
 }
 
 /** Xóa 1 ngày nghỉ theo chuỗi "yyyy-MM-dd". */
 function ttXoaNgayNghi(ngayStr, maNamHoc) {
-  try {
+  return cshsWithWriteLock_(function() { try {
+    if (!parseNgayYYYYMMDD(ngayStr)) return { success: false, message: "Ngày nghỉ không hợp lệ." };
     var ss = moFileNamHoc(maNamHoc);
     var sheet = ss.getSheetByName(TT_TEN_SHEET_NGAY_NGHI);
     if (sheet && sheet.getLastRow() >= 2) {
@@ -138,22 +142,27 @@ function ttXoaNgayNghi(ngayStr, maNamHoc) {
     return { success: true, dsNgayNghi: ttDocNgayNghi_(ss) };
   } catch (err) {
     return { success: false, message: err.toString() };
-  }
+  } });
 }
 
-/** Lấy danh sách nhân sự từ DsTrongTrua và danh sách lớp từ DSGV. */
+/** Lấy danh sách nhân sự và bộ phận từ DSGV, cùng danh sách lớp từ DSGV. */
 function ttLayDSGV(maNamHoc) {
   try {
     var ss = moFileNamHoc(maNamHoc);
-    var sheetGV = ss.getSheetByName("DsTrongTrua");
+    var sheetGV = ss.getSheetByName("DSGV");
     var dsgv = [];
 
-    if (sheetGV && sheetGV.getLastRow() >= 3) {
-      var data = sheetGV.getRange(3, 1, sheetGV.getLastRow() - 2, 2).getDisplayValues();
+    if (sheetGV && sheetGV.getLastRow() >= 2) {
+      var lastCol = sheetGV.getLastColumn();
+      var allValues = sheetGV.getRange(1, 1, sheetGV.getLastRow(), lastCol).getDisplayValues();
+      var headers = allValues[0];
+      var colHoTen = timCotHoTen(headers);
+      var colBoPhan = timCotBoPhan(headers);
+      var data = allValues.slice(1);
       for (var i = 0; i < data.length; i++) {
-        var hoTen = data[i][0];
+        var hoTen = data[i][colHoTen];
         if (!hoTen) continue;
-        dsgv.push({ hoTen: hoTen, boPhan: data[i][1] || "" });
+        dsgv.push({ hoTen: hoTen, boPhan: colBoPhan >= 0 ? (data[i][colBoPhan] || "") : "" });
       }
     }
 
@@ -231,7 +240,11 @@ function ttLayTheoKhoangNgay(tuNgayStr, denNgayStr, maNamHoc) {
 
 /** Lưu (ghi đè) danh sách trông trưa cho khoảng [tuNgayStr, denNgayStr], bỏ qua ngày nghỉ. */
 function ttLuuTheoKhoangNgay(tuNgayStr, denNgayStr, maNamHoc, danhSach) {
-  try {
+  return cshsWithWriteLock_(function() { try {
+    if (!parseNgayYYYYMMDD(tuNgayStr) || !parseNgayYYYYMMDD(denNgayStr) || tuNgayStr > denNgayStr) {
+      return { success: false, message: "Khoảng ngày trông trưa không hợp lệ." };
+    }
+    if (!Array.isArray(danhSach)) return { success: false, message: "Danh sách trông trưa không hợp lệ." };
     var ss = moFileNamHoc(maNamHoc);
     var sheet = ttLayHoacTaoSheetTrongTrua_(ss);
 
@@ -259,14 +272,15 @@ function ttLuuTheoKhoangNgay(tuNgayStr, denNgayStr, maNamHoc, danhSach) {
     if (lastRow >= 2) sheet.getRange(2, 1, lastRow - 1, 5).clearContent();
     if (tongDuLieu.length > 0) sheet.getRange(2, 1, tongDuLieu.length, 5).setValues(tongDuLieu);
 
-    return "Đã lưu danh sách trông trưa thành công!";
+    return { success: true, message: "Đã lưu danh sách trông trưa thành công!" };
   } catch (err) {
-    return "Lỗi: " + err.toString();
-  }
+    return { success: false, message: "Không thể lưu danh sách trông trưa: " + err.toString() };
+  } });
 }
 
 /** Xuất Excel bảng chấm công trông trưa cả tháng (kèm 2 sheet PCN từ file nguồn). */
 function ttXuatExcel(thangStr, maNamHoc) {
+  return cshsWithWriteLock_(function() {
   var ss = moFileNamHoc(maNamHoc);
   var sheet = ss.getSheetByName("TrongTrua");
   xoaTatCaSheetTam(maNamHoc);
@@ -431,4 +445,5 @@ function ttXuatExcel(thangStr, maNamHoc) {
     fileName: baseFileName + ".xlsx",
     maNamHoc: maNamHoc || MA_NAM_HOC_MAC_DINH
   };
+  });
 }
