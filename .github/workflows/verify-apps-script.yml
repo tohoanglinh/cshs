@@ -41,11 +41,20 @@ jobs:
           python3 - "$HOME/.clasprc.json" <<'PY'
           import json, sys
           try:
-              token = json.load(open(sys.argv[1]))["tokens"]["cshs-ci"]
-              if not isinstance(token, dict) or not token.get("refresh_token"):
-                  raise ValueError()
-          except Exception:
-              sys.exit("Invalid credentials: expected cshs-ci profile with a refresh token.")
+              config = json.load(open(sys.argv[1]))
+          except (ValueError, OSError):
+              sys.exit("Credential error: secret is not valid JSON.")
+          if not isinstance(config, dict) or not isinstance(config.get("tokens"), dict):
+              sys.exit("Credential error: clasp 3.x tokens object is missing.")
+          tokens = config["tokens"]
+          if "cshs-ci" not in tokens:
+              print("Profile checks: default=" + ("present" if "default" in tokens else "absent") + "; finance-ci=" + ("present" if "finance-ci" in tokens else "absent") + "; total profiles=" + str(len(tokens)))
+              sys.exit("Credential error: cshs-ci profile is missing.")
+          token = tokens["cshs-ci"]
+          if not isinstance(token, dict):
+              sys.exit("Credential error: cshs-ci is not a credential object.")
+          if not token.get("refresh_token"):
+              sys.exit("Credential error: cshs-ci profile has no refresh token; reauthorize it.")
           print("Credential profile: cshs-ci.")
           PY
           cd "$stage/remote"
