@@ -1,11 +1,4 @@
-<!DOCTYPE html>
-<html>
-  <head>
-    <base target="_top">
-    <?!= include('nhan_su_CSS'); ?>
-  </head>
-  <body>
-<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<?!= include('nhan_su_CSS'); ?>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
 
 <div class="ns-container">
@@ -15,10 +8,10 @@
 
   <!-- TAB 1: DANH SÁCH -->
   <div id="tabDanhSach">
-    <input type="text" id="inputSearch" class="search-box" placeholder="🔍 Tìm kiếm nhân sự..." onkeyup="timKiemNhanSu()">
+    <input type="text" id="inputSearch" class="search-box" placeholder="🔍 Tìm kiếm nhân sự..." onkeyup="nsTimKiem()">
     <div style="display: flex; gap: 12px; margin-bottom: 15px; flex-wrap: wrap;">
       <div style="flex: 1; min-width: 150px;">
-        <select id="selectThangSinh" class="search-box" onchange="timKiemNhanSu()">
+        <select id="selectThangSinh" class="search-box" onchange="nsTimKiem()">
           <option value="">-- Tất cả tháng sinh --</option>
           <option value="1">Sinh nhật tháng 1</option>
           <option value="2">Sinh nhật tháng 2</option>
@@ -36,7 +29,7 @@
       </div>
 
       <div style="flex: 1; min-width: 150px;">
-        <select id="selectKhoi" class="search-box" onchange="timKiemNhanSu()">
+        <select id="selectKhoi" class="search-box" onchange="nsTimKiem()">
           <option value="">-- Tất cả khối lớp --</option>
           <option value="1">Khối 1</option>
           <option value="2">Khối 2</option>
@@ -59,23 +52,20 @@
   <!-- TAB 2: CẬP NHẬT FORM ĐỘNG -->
   <div id="tabCapNhat" style="display: none;">
     <div class="ns-card-form">
-      <!-- ĐÃ ĐỔI TIÊU ĐỀ -->
       <h4 style="margin-top: 0; color: #2e7d32;">Xem và cập nhật nhân sự</h4>
-      
+
       <div class="ns-form-group">
         <label>Chọn nhân sự để sửa/xoá (hoặc để trống để thêm mới):</label>
-        <select id="selectGVChon" class="search-box" onchange="doDuLieuVaoForm()">
+        <select id="selectGVChon" class="search-box" onchange="nsDoDuLieuVaoForm()">
           <option value="">-- Thêm nhân sự mới --</option>
         </select>
       </div>
 
-      <!-- Nơi chứa các ô Input sinh tự động theo Cột trên Sheet -->
       <div id="dynamicInputsContainer"></div>
 
-      <!-- CỤM NÚT BẤM BẰNG NHAU CHUẨN 100% -->
       <div class="ns-btn-group" style="display: flex; gap: 15px; margin-top: 15px; align-items: center;">
-        <button id="btnLuuNhanSu" class="btn-submit" onclick="luuThongTinNhanSu()" style="flex: 1; height: 48px; padding: 0 20px; line-height: 48px; box-sizing: border-box; margin: 0;">💾 Lưu</button>
-        <button id="btnXoaGV" class="btn-delete" onclick="xoaNhanSu()" style="flex: 1; height: 48px; padding: 0 20px; line-height: 48px; box-sizing: border-box; margin: 0; background-color: #d32f2f; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">🗑️ Xóa</button>
+        <button id="btnLuuNhanSu" class="btn-submit" onclick="nsLuuThongTin()" style="flex: 1; height: 48px; padding: 0 20px; line-height: 48px; box-sizing: border-box; margin: 0;">💾 Lưu</button>
+        <button id="btnXoaGV" class="btn-delete" onclick="nsXoaNhanSu()" style="flex: 1; height: 48px; padding: 0 20px; line-height: 48px; box-sizing: border-box; margin: 0; background-color: #d32f2f; color: white; border: none; border-radius: 6px; cursor: pointer; font-weight: bold;">🗑️ Xóa</button>
       </div>
     </div>
   </div>
@@ -112,15 +102,13 @@
       <div class="ns-empty" id="chartThamNienEmpty" style="display:none;">Chưa có dữ liệu Thâm niên.</div>
     </div>
   </div>
-  </div>
+</div>
 
-  <!-- THANH NÚT ĐIỀU HƯỚNG -->
-  <div class="ns-nav-bar">
-    <button id="btnTabDS" class="ns-nav-btn active" onclick="chuyenTabNhanSu('danhSach')">📋 Danh sách</button>
-    <button id="btnTabCapNhat" class="ns-nav-btn" onclick="chuyenTabNhanSu('capNhat')">✏️ Cập nhật</button>
-    <button id="btnTabThongKe" class="ns-nav-btn" onclick="chuyenTabNhanSu('thongKe')">📊 Thống kê</button>
-  </div>
+<!-- THANH NÚT ĐIỀU HƯỚNG -->
+<div class="ns-nav-bar">
+  <button id="btnTabDS" class="ns-nav-btn active" onclick="nsChuyenTab('danhSach')">📋 Danh sách</button>
+  <button id="btnTabCapNhat" class="ns-nav-btn" onclick="nsChuyenTab('capNhat')">✏️ Cập nhật</button>
+  <button id="btnTabThongKe" class="ns-nav-btn" onclick="nsChuyenTab('thongKe')">📊 Thống kê</button>
+</div>
 
-  <?!= include('nhan_su_JS'); ?>
-  </body>
-</html>
+<?!= include('nhan_su_JS'); ?>

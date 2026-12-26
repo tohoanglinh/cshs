@@ -1,45 +1,65 @@
 <script>
-  // Thêm 2 hàm chuyển trang này vào cuối thẻ <script>:
+  var INDEX_PAGE_INIT = {
+    cshsPage: 'bcKhoiTao',
+    trucCongPage: 'tcKhoiTao',
+    nhanSuPage: 'nsKhoiTao',
+    trongTruaPage: 'ttKhoiTao',
+    dnvtPage: 'dvKhoiTao',
+    kpiPage: 'kpiKhoiTao'
+  };
+
   function hienHeaderToTruong(hien) {
-    var el = document.getElementById("globalUserHeader");
-    if (el) el.style.display = hien ? "flex" : "none";
+    var el = document.getElementById('globalUserHeader');
+    if (el) el.style.display = hien ? 'flex' : 'none';
+  }
+
+  function anTatCaManHinh_() {
+    document.getElementById('mainPage').style.display = 'none';
+    Object.keys(INDEX_PAGE_INIT).forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) el.style.display = 'none';
+    });
   }
 
   function moChucNang(pageId) {
-    document.getElementById("mainPage").style.display = "none";
-    document.getElementById("cshsPage").style.display = "none";
-    document.getElementById("trucCongPage").style.display = "none";
-    document.getElementById("nhanSuPage").style.display = "none";
-    document.getElementById("trongTruaPage").style.display = "none";
-    document.getElementById("dnvtPage").style.display = "none";
-    document.getElementById("kpiPage").style.display = "none";
-
-    document.getElementById(pageId).style.display = "block";
+    anTatCaManHinh_();
+    document.getElementById(pageId).style.display = 'block';
     hienHeaderToTruong(true);
 
-    if (pageId === 'cshsPage' && typeof taiDanhSachLopBaoCao === 'function') {
-      taiDanhSachLopBaoCao();
-    } else if (pageId === 'trucCongPage' && typeof taiDuLieuTuSheet === 'function') {
-      taiDuLieuTuSheet();
-    } else if (pageId === 'nhanSuPage' && typeof taiDanhSachGV === 'function') {
-      taiDanhSachGV();
-    } else if (pageId === 'trongTruaPage' && typeof taiDanhSachGVTrongTrua === 'function') {
-      taiDanhSachGVTrongTrua();
-    } else if (pageId === 'dnvtPage' && typeof taiDanhSachDNVT === 'function') {
-      taiDanhSachDNVT();
-    } else if (pageId === 'kpiPage' && typeof kpiKhoiTao === 'function') {
-      kpiKhoiTao();
+    var fnName = INDEX_PAGE_INIT[pageId];
+    if (fnName && typeof window[fnName] === 'function') {
+      window[fnName]();
     }
   }
 
-  function veTrangChu() {
-    document.getElementById("cshsPage").style.display = "none";
-    document.getElementById("trucCongPage").style.display = "none";
-    document.getElementById("nhanSuPage").style.display = "none";
-    document.getElementById("trongTruaPage").style.display = "none";
-    document.getElementById("dnvtPage").style.display = "none";
-    document.getElementById("kpiPage").style.display = "none";
-    document.getElementById("mainPage").style.display = "block";
+  function thucHienVeTrangChu_() {
+    anTatCaManHinh_();
+    document.getElementById('mainPage').style.display = 'block';
     hienHeaderToTruong(false);
+  }
+
+  function veTrangChu() {
+    var tcPage = document.getElementById('trucCongPage');
+    if (
+      tcPage &&
+      tcPage.style.display !== 'none' &&
+      typeof tcCoThayDoiChuaLuu === 'function' &&
+      tcCoThayDoiChuaLuu()
+    ) {
+      Swal.fire({
+        title: 'Bạn chưa lưu dữ liệu!',
+        text: 'Các thay đổi của bạn chưa được lưu. Bạn có chắc muốn về Trang chủ không?',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#3085d6',
+        confirmButtonText: 'Thoát không lưu',
+        cancelButtonText: 'Ở lại Lưu'
+      }).then(function(result) {
+        if (result.isConfirmed) thucHienVeTrangChu_();
+      });
+      return;
+    }
+    thucHienVeTrangChu_();
   }
 </script>

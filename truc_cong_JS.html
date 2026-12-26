@@ -1,104 +1,96 @@
 <script>
-  let globalDSGV = [];
-  let originalData = [];
+  var tcDSGV = [];
+  var tcDuLieuGoc = [];
 
-  function khoiTaoLichTruc() {
-    const today = new Date();
-    const dayOfWeek = today.getDay();
-    
-    const distanceToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-    const monday = new Date(today);
+  function tcDatTuanMacDinh_() {
+    var el = document.getElementById('tcTuNgay');
+    if (!el || el.value) return;
+    var today = new Date();
+    var dayOfWeek = today.getDay();
+    var distanceToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    var monday = new Date(today);
     monday.setDate(today.getDate() + distanceToMonday);
-
-    const year = monday.getFullYear();
-    const month = String(monday.getMonth() + 1).padStart(2, '0');
-    const day = String(monday.getDate()).padStart(2, '0');
-    
-    document.getElementById('tcTuNgay').value = `${year}-${month}-${day}`;
-    taiDuLieuTuSheet();
+    el.value = formatDateYMD(monday);
   }
 
-  function taiDuLieuTuSheet() {
-    const tuNgayVal = document.getElementById('tcTuNgay').value;
-    const loading = document.getElementById('tcLoading');
-    if (loading) loading.style.display = 'flex';
+  (function tcKhoiTaoMacDinh() {
+    tcDatTuanMacDinh_();
+  })();
 
-    var selectNamHocEl = document.getElementById('globalSelectNamHoc');
-    var tenSheet = selectNamHocEl ? selectNamHocEl.value : "2627";
+  function tcKhoiTao() {
+    tcDatTuanMacDinh_();
+    tcTaiDuLieu();
+  }
+
+  function tcTaiDuLieu() {
+    var tuNgayVal = document.getElementById('tcTuNgay').value;
+    var loading = document.getElementById('tcLoading');
+    if (loading) loading.style.display = 'flex';
 
     google.script.run
       .withSuccessHandler(function(res) {
-        globalDSGV = res.dsgv;
-        originalData = JSON.parse(JSON.stringify(res.lichTruc || []));
-        capNhatNgayTrongTuan(res.lichTruc);
-        khoaLichTruc();
+        tcDSGV = (res && res.dsgv) || [];
+        tcDuLieuGoc = JSON.parse(JSON.stringify((res && res.lichTruc) || []));
+        tcCapNhatNgayTrongTuan(tcDuLieuGoc);
+        tcKhoaLichTruc();
         if (loading) loading.style.display = 'none';
       })
       .withFailureHandler(function(err) {
         if (loading) loading.style.display = 'none';
         Swal.fire({ icon: 'error', title: 'Lỗi tải dữ liệu!', text: err });
       })
-      .layDuLieuTrucCong(tuNgayVal, tenSheet);
+      .tcLayDuLieu(tuNgayVal, maNamHocHienTai());
   }
 
-  function capNhatNgayTrongTuan(lichDaLuu) {
-    const tuNgayVal = document.getElementById('tcTuNgay').value;
+  function tcCapNhatNgayTrongTuan(lichDaLuu) {
+    var tuNgayVal = document.getElementById('tcTuNgay').value;
     if (!tuNgayVal) return;
 
-    const monday = new Date(tuNgayVal);
-    const tbody = document.getElementById('tcTableBody');
+    var monday = new Date(tuNgayVal);
+    var tbody = document.getElementById('tcTableBody');
     tbody.innerHTML = '';
 
-    let datalistHTML = `<datalist id="dsGiaoVien">` 
-      + globalDSGV.map(name => `<option value="${name}">`).join('') 
-      + `</datalist>`;
+    var datalistHTML = '<datalist id="dsGiaoVien">' +
+      tcDSGV.map(function(name) { return '<option value="' + escapeHtml(name) + '">'; }).join('') +
+      '</datalist>';
 
-    const tenThu = ['Chủ Nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+    var tenThu = ['Chủ Nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
 
-    for (let i = 0; i < 5; i++) {
-      const currentDate = new Date(monday);
+    for (var i = 0; i < 5; i++) {
+      var currentDate = new Date(monday);
       currentDate.setDate(monday.getDate() + i);
 
-      const ngayStr = currentDate.getDate() + '/' + (currentDate.getMonth() + 1);
-      const ngayFullStr = currentDate.getFullYear() + '-' + String(currentDate.getMonth() + 1).padStart(2, '0') + '-' + String(currentDate.getDate()).padStart(2, '0');
-      const thuStr = tenThu[currentDate.getDay()];
+      var ngayStr = currentDate.getDate() + '/' + (currentDate.getMonth() + 1);
+      var ngayFullStr = formatDateYMD(currentDate);
+      var thuStr = tenThu[currentDate.getDay()];
 
       if (i === 4) {
         document.getElementById('tcDenNgayText').innerText = ngayStr + '/' + currentDate.getFullYear();
       }
 
-      let dataNgay = (lichDaLuu || []).find(item => item.ngay === ngayFullStr) || {};
+      var dataNgay = (lichDaLuu || []).find(function(item) { return item.ngay === ngayFullStr; }) || {};
+      var nameField = function(cls) {
+        return '<div class="tc-name-box"><div class="tc-name-text"></div>' +
+          '<input type="text" class="tc-select ' + cls + '" list="dsGiaoVien" disabled></div>';
+      };
 
-      const nameField = (cls) => `
-        <div class="tc-name-box">
-          <div class="tc-name-text"></div>
-          <input type="text" class="tc-select ${cls}" list="dsGiaoVien" disabled>
-        </div>`;
-
-      let tr = document.createElement('tr');
+      var tr = document.createElement('tr');
       tr.setAttribute('data-ngay', ngayFullStr);
       tr.setAttribute('data-thu', thuStr);
-      tr.innerHTML = `
-        <td><b>${thuStr}</b></td>
-        <td>${ngayStr}</td>
-        <td>
-          ${nameField('cong1_p1')}
-          ${nameField('cong1_p2')}
-        </td>
-        <td>
-          ${nameField('cong2_p1')}
-          ${nameField('cong2_p2')}
-        </td>
-        ${i === 0 ? datalistHTML : ''}
-      `;
+      tr.innerHTML =
+        '<td><b>' + thuStr + '</b></td>' +
+        '<td>' + ngayStr + '</td>' +
+        '<td>' + nameField('cong1_p1') + nameField('cong1_p2') + '</td>' +
+        '<td>' + nameField('cong2_p1') + nameField('cong2_p2') + '</td>' +
+        (i === 0 ? datalistHTML : '');
       tbody.appendChild(tr);
 
-      const setInitVal = (selector, val) => {
-        const input = tr.querySelector(selector);
-        const text = val || "";
+      var setInitVal = function(selector, val) {
+        var input = tr.querySelector(selector);
+        var text = val || '';
         input.value = text;
         input.setAttribute('data-init', text);
-        const label = input.closest('.tc-name-box').querySelector('.tc-name-text');
+        var label = input.closest('.tc-name-box').querySelector('.tc-name-text');
         if (label) label.textContent = text;
       };
 
@@ -108,20 +100,15 @@
       setInitVal('.cong2_p2', dataNgay.c2_p2);
     }
 
-    ganSuKienKiemTra();
+    tcGanSuKienKiemTra_();
   }
 
-  function ganSuKienKiemTra() {
-    document.querySelectorAll('.tc-select').forEach(input => {
-      const checkFn = function() {
-        const initVal = input.getAttribute('data-init') || "";
-        if (input.value.trim() !== initVal.trim()) {
-          input.classList.add('is-changed');
-        } else {
-          input.classList.remove('is-changed');
-        }
+  function tcGanSuKienKiemTra_() {
+    document.querySelectorAll('.tc-select').forEach(function(input) {
+      var checkFn = function() {
+        var initVal = input.getAttribute('data-init') || '';
+        input.classList.toggle('is-changed', input.value.trim() !== initVal.trim());
       };
-
       input.addEventListener('input', checkFn);
       input.addEventListener('change', checkFn);
       input.addEventListener('keyup', checkFn);
@@ -129,68 +116,62 @@
     });
   }
 
-  // Hàm kiểm tra chính xác xem có ô nào bị đổi giá trị so với ban đầu hay không
-  function coThayDoiChuaLuu() {
-    let hasChange = false;
-    document.querySelectorAll('.tc-select').forEach(input => {
-      const initVal = input.getAttribute('data-init') || "";
-      if (input.value.trim() !== initVal.trim()) {
-        input.classList.add('is-changed');
-        hasChange = true;
-      } else {
-        input.classList.remove('is-changed');
-      }
+  function tcCoThayDoiChuaLuu() {
+    var hasChange = false;
+    document.querySelectorAll('.tc-select').forEach(function(input) {
+      var initVal = input.getAttribute('data-init') || '';
+      var changed = input.value.trim() !== initVal.trim();
+      input.classList.toggle('is-changed', changed);
+      if (changed) hasChange = true;
     });
     return hasChange;
   }
 
-  function suaPhanCong() {
-    document.querySelectorAll('.tc-select').forEach(select => {
+  function tcSuaPhanCong() {
+    document.querySelectorAll('.tc-select').forEach(function(select) {
       select.disabled = false;
       select.style.display = '';
-      const box = select.closest('.tc-name-box');
+      var box = select.closest('.tc-name-box');
       if (box) {
         box.style.display = '';
         box.classList.remove('is-view');
       }
     });
-
     var btnGroup = document.querySelector('.tc-btn-group');
     if (btnGroup) btnGroup.classList.remove('photo-mode');
-
     document.getElementById('btnSua').disabled = true;
     document.getElementById('btnLuu').disabled = false;
   }
 
-  function huySuaPhanCong() {
-    if (coThayDoiChuaLuu()) {
+  function tcHuySuaPhanCong() {
+    if (tcCoThayDoiChuaLuu()) {
       Swal.fire({
         title: 'Hủy thay đổi?',
-        text: "Các thông tin bạn vừa nhập sẽ không được lưu!",
+        text: 'Các thông tin bạn vừa nhập sẽ không được lưu!',
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#d33',
         cancelButtonColor: '#3085d6',
         confirmButtonText: 'Đồng ý Hủy',
         cancelButtonText: 'Quay lại'
-      }).then((result) => {
+      }).then(function(result) {
         if (result.isConfirmed) {
-          capNhatNgayTrongTuan(originalData);
-          khoaLichTruc();
+          tcCapNhatNgayTrongTuan(tcDuLieuGoc);
+          tcKhoaLichTruc();
         }
       });
     } else {
-      khoaLichTruc();
+      tcKhoaLichTruc();
     }
   }
 
-  function khoaLichTruc() {
-    document.querySelectorAll('.tc-select').forEach(select => {
+  function tcKhoaLichTruc() {
+    document.querySelectorAll('.tc-select').forEach(function(select) {
       select.disabled = true;
       select.classList.remove('is-changed');
-      const box = select.closest('.tc-name-box');
-      const label = box ? box.querySelector('.tc-name-text') : null;
-      const text = (select.value || "").trim();
+      var box = select.closest('.tc-name-box');
+      var label = box ? box.querySelector('.tc-name-text') : null;
+      var text = (select.value || '').trim();
       if (label) label.textContent = text;
 
       if (!text) {
@@ -204,69 +185,32 @@
         select.style.display = '';
       }
     });
-
     var btnGroup = document.querySelector('.tc-btn-group');
     if (btnGroup) btnGroup.classList.add('photo-mode');
-
     document.getElementById('btnSua').disabled = false;
     document.getElementById('btnLuu').disabled = true;
   }
 
-  function kiemTraDoiTuan() {
-    if (coThayDoiChuaLuu()) {
+  function tcKiemTraDoiTuan() {
+    if (tcCoThayDoiChuaLuu()) {
       Swal.fire({
         title: 'Bạn chưa lưu dữ liệu!',
-        text: "Nếu chuyển tuần khác, các dữ liệu vừa nhập sẽ bị mất!",
+        text: 'Nếu chuyển tuần khác, các dữ liệu vừa nhập sẽ bị mất!',
         icon: 'warning',
         showCancelButton: true,
         confirmButtonColor: '#d33',
         cancelButtonColor: '#3085d6',
         confirmButtonText: 'Bỏ lưu & Chuyển tuần',
         cancelButtonText: 'Ở lại Lưu'
-      }).then((result) => {
-        if (result.isConfirmed) {
-          taiDuLieuTuSheet();
-        }
+      }).then(function(result) {
+        if (result.isConfirmed) tcTaiDuLieu();
       });
     } else {
-      taiDuLieuTuSheet();
+      tcTaiDuLieu();
     }
   }
 
-  // Xử lý nút Trang chủ (đặt tên riêng để không bị hàm veTrangChu() toàn cục ghi đè)
-  function veTrangChuTrucCong(e) {
-    if(e) e.preventDefault(); // Chặn hành vi mặc định nếu có
-
-    if (coThayDoiChuaLuu()) {
-      Swal.fire({
-        title: 'Bạn chưa lưu dữ liệu!',
-        text: "Các thay đổi của bạn chưa được lưu. Bạn có chắc muốn về Trang chủ không?",
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: '#d33',
-        cancelButtonColor: '#3085d6',
-        confirmButtonText: 'Thoát không lưu',
-        cancelButtonText: 'Ở lại Lưu'
-      }).then((result) => {
-        if (result.isConfirmed) {
-          thucHienChuyenTrang();
-        }
-      });
-    } else {
-      thucHienChuyenTrang();
-    }
-  }
-
-  function thucHienChuyenTrang() {
-    // Gọi hàm veTrangChu() toàn cục (định nghĩa ở Index_JS.html) để ẩn trucCongPage và hiện lại mainPage
-    if (typeof veTrangChu === 'function') {
-      veTrangChu();
-    }
-  }
-
-  // Kiểm tra xem trong CÙNG 1 NGÀY có ai bị xếp trực từ 2 lần trở lên không
-  // (gộp cả 4 vị trí: cổng 1 người 1/2, cổng 2 người 1/2 - vì 1 người không nên trực 2 lần/ngày dù khác cổng)
-  function kiemTraTrungTen(dataLuu) {
+  function tcKiemTraTrungTen_(dataLuu) {
     var loiTrung = [];
     dataLuu.forEach(function(row) {
       var danhSachTen = [
@@ -292,11 +236,9 @@
     return loiTrung;
   }
 
-  function luuPhanCong() {
-    const rows = document.querySelectorAll('#tcTableBody tr');
-    let dataLuu = [];
-
-    rows.forEach(tr => {
+  function tcLuuPhanCong() {
+    var dataLuu = [];
+    document.querySelectorAll('#tcTableBody tr').forEach(function(tr) {
       dataLuu.push({
         thu: tr.getAttribute('data-thu'),
         ngay: tr.getAttribute('data-ngay'),
@@ -307,7 +249,7 @@
       });
     });
 
-    var loiTrung = kiemTraTrungTen(dataLuu);
+    var loiTrung = tcKiemTraTrungTen_(dataLuu);
     if (loiTrung.length > 0) {
       Swal.fire({
         title: 'Phát hiện trùng tên!',
@@ -318,44 +260,34 @@
         cancelButtonColor: '#3085d6',
         confirmButtonText: 'Vẫn lưu',
         cancelButtonText: 'Kiểm tra lại'
-      }).then((result) => {
-        if (result.isConfirmed) {
-          thucHienLuuPhanCong(dataLuu);
-        }
+      }).then(function(result) {
+        if (result.isConfirmed) tcThucHienLuu_(dataLuu);
       });
     } else {
-      thucHienLuuPhanCong(dataLuu);
+      tcThucHienLuu_(dataLuu);
     }
   }
 
-  function thucHienLuuPhanCong(dataLuu) {
-    var selectNamHocEl = document.getElementById('globalSelectNamHoc');
-    var tenSheet = selectNamHocEl ? selectNamHocEl.value : "2627";
-
+  function tcThucHienLuu_(dataLuu) {
     google.script.run
-    .withSuccessHandler(function(msg) {
-      Swal.fire({
-        icon: 'success',
-        title: 'Thành công!',
-        text: msg || 'Đã lưu lịch phân công trực cổng thành công!',
-        confirmButtonColor: '#2e7d32',
-        confirmButtonText: 'Đồng ý'
-      });
-      
-      originalData = JSON.parse(JSON.stringify(dataLuu));
-      
-      document.querySelectorAll('.tc-select').forEach(input => {
-        input.setAttribute('data-init', input.value);
-        input.classList.remove('is-changed');
-      });
-
-      khoaLichTruc();
-    })
-    .withFailureHandler(function(err) {
-      Swal.fire({ icon: 'error', title: 'Lỗi khi lưu!', text: err });
-    })
-    .luuLichTrucCong(dataLuu, tenSheet);
+      .withSuccessHandler(function(msg) {
+        Swal.fire({
+          icon: 'success',
+          title: 'Thành công!',
+          text: msg || 'Đã lưu lịch phân công trực cổng thành công!',
+          confirmButtonColor: '#2e7d32',
+          confirmButtonText: 'Đồng ý'
+        });
+        tcDuLieuGoc = JSON.parse(JSON.stringify(dataLuu));
+        document.querySelectorAll('.tc-select').forEach(function(input) {
+          input.setAttribute('data-init', input.value);
+          input.classList.remove('is-changed');
+        });
+        tcKhoaLichTruc();
+      })
+      .withFailureHandler(function(err) {
+        Swal.fire({ icon: 'error', title: 'Lỗi khi lưu!', text: err });
+      })
+      .tcLuuLich(dataLuu, maNamHocHienTai());
   }
-
-  document.addEventListener("DOMContentLoaded", khoiTaoLichTruc);
 </script>

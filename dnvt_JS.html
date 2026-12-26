@@ -1,32 +1,17 @@
 <script>
-  // ==== Biến toàn cục module Đề nghị vật tư ====
-  var dvDanhSachCho = [];       // Mặt hàng đang chờ lưu (chưa ghi vào Sheet)
-  var dvDanhSachDaLuu = [];     // Mặt hàng đã lưu trong phiếu của tháng đang xem
-  var dvThangDangXem = '';      // "yyyy-MM"
+  var dvDanhSachCho = [];
+  var dvDanhSachDaLuu = [];
+  var dvThangDangXem = '';
+  var dvNganSachHienTai = null;
 
-  function dvFormatThang(date) {
-    var d = new Date(date), month = '' + (d.getMonth() + 1), year = d.getFullYear();
-    if (month.length < 2) month = '0' + month;
-    return year + '-' + month;
-  }
-  function dvFormatThangHienThi(thangStr) {
-    var p = (thangStr || '').split('-');
-    if (p.length !== 2) return thangStr;
-    return p[1] + '/' + p[0];
-  }
   function dvFormatTien(so) {
-    var n = Number(so) || 0;
-    return n.toLocaleString('vi-VN') + ' đ';
+    return (Number(so) || 0).toLocaleString('vi-VN') + ' đ';
   }
 
-  // 0. Vẽ lại khối Ngân sách dự trù / Đã chi / Còn lại
-  var dvNganSachHienTai = null; // {budget, daChi, conLai} của tháng đang xem
-
-  function renderNganSachDNVT(nganSach) {
+  function dvRenderNganSach_(nganSach) {
     var box = document.getElementById('dvBudgetBox');
     dvNganSachHienTai = nganSach || null;
-
-    dvHuySuaBudget(); // luôn thoát chế độ sửa mỗi khi có dữ liệu mới (đổi tháng...)
+    dvHuySuaBudget();
 
     if (!nganSach) {
       box.style.display = 'none';
@@ -38,26 +23,21 @@
     var elConLai = document.getElementById('dvBudgetConLai');
     elConLai.innerText = dvFormatTien(nganSach.conLai);
     elConLai.classList.toggle('dv-budget-am', Number(nganSach.conLai) < 0);
-
     box.style.display = 'block';
   }
 
-  // 0b. Bật chế độ sửa Ngân sách dự trù (double-click vào số, hoặc bấm nút ✏️)
   function dvBatDauSuaBudget() {
     var elInput = document.getElementById('dvBudgetInput');
     elInput.value = dvNganSachHienTai ? dvNganSachHienTai.budget : 0;
-
     document.getElementById('dvBudgetGiaTri').style.display = 'none';
     document.getElementById('dvBtnSuaBudget').style.display = 'none';
     elInput.style.display = 'inline-block';
     document.getElementById('dvBtnLuuBudget').style.display = 'inline-block';
     document.getElementById('dvBtnHuyBudget').style.display = 'inline-block';
-
     elInput.focus();
     elInput.select();
   }
 
-  // 0c. Thoát chế độ sửa, quay lại hiển thị readonly (không lưu)
   function dvHuySuaBudget() {
     document.getElementById('dvBudgetGiaTri').style.display = 'inline';
     document.getElementById('dvBtnSuaBudget').style.display = 'inline-block';
@@ -66,23 +46,18 @@
     document.getElementById('dvBtnHuyBudget').style.display = 'none';
   }
 
-  // 0d. Enter để lưu, Esc để hủy khi đang gõ trong ô sửa ngân sách
   function dvXuLyPhimBudget(event) {
     if (event.key === 'Enter') { event.preventDefault(); dvLuuBudgetMoi(); }
     else if (event.key === 'Escape') { event.preventDefault(); dvHuySuaBudget(); }
   }
 
-  // 0e. Lưu giá trị Ngân sách dự trù mới (áp dụng cho CẢ NĂM HỌC đang chọn)
   function dvLuuBudgetMoi() {
-    var elInput = document.getElementById('dvBudgetInput');
-    var giaTriMoi = Number(elInput.value);
-
+    var giaTriMoi = Number(document.getElementById('dvBudgetInput').value);
     if (isNaN(giaTriMoi) || giaTriMoi < 0) {
       Swal.fire({ icon: 'warning', title: 'Giá trị không hợp lệ', text: 'Vui lòng nhập một số tiền hợp lệ (lớn hơn hoặc bằng 0)!', confirmButtonColor: '#f59e0b', confirmButtonText: 'Đã hiểu' });
       return;
     }
 
-    var maNamHoc = maNamHocHienTai();
     var btnLuu = document.getElementById('dvBtnLuuBudget');
     btnLuu.disabled = true;
 
@@ -91,7 +66,7 @@
         btnLuu.disabled = false;
         if (res && res.success) {
           dvHuySuaBudget();
-          dvTaiThangHienTai(dvThangDangXem); // tải lại để tính lại Còn lại + đồng bộ vào sheet
+          dvTaiThangHienTai_(dvThangDangXem);
         } else {
           Swal.fire({ icon: 'error', title: 'Lỗi', text: (res && res.message) || 'Không thể lưu ngân sách.', confirmButtonColor: '#d33' });
         }
@@ -100,17 +75,19 @@
         btnLuu.disabled = false;
         Swal.fire({ icon: 'error', title: 'Lỗi hệ thống!', text: err, confirmButtonColor: '#d33' });
       })
-      .luuNganSachDuTruDNVT(maNamHoc, giaTriMoi);
+      .dvLuuNganSachDuTru(maNamHocHienTai(), giaTriMoi);
   }
 
-  // 1. Mặc định tháng hiện tại khi mở trang
   (function dvKhoiTaoMacDinh() {
     var elThang = document.getElementById('dvThang');
-    if (elThang) elThang.value = dvFormatThang(new Date());
+    if (elThang) elThang.value = formatMonthYM(new Date());
   })();
 
-  // 2. Chuyển tab (Nhập / Tra cứu / Thống kê)
-  function chuyenTabDNVT(tabName) {
+  function dvKhoiTao() {
+    dvDoiThang();
+  }
+
+  function dvChuyenTab(tabName) {
     document.getElementById('dv-tab-nhap').classList.remove('active');
     document.getElementById('dv-tab-tracuu').classList.remove('active');
     document.getElementById('dv-tab-thongke').classList.remove('active');
@@ -127,32 +104,24 @@
     } else if (tabName === 'thongke') {
       document.getElementById('dv-tab-thongke').classList.add('active');
       navs[2].classList.add('active');
-      taiThongKeDNVT(); // luôn tải lại để số liệu phản ánh đúng những gì vừa lưu/sửa/xóa
+      dvTaiThongKe();
     }
   }
 
-  // 3. Khởi động module (gọi từ Index_JS.html khi mở trang Đề nghị vật tư)
-  function taiDanhSachDNVT() {
-    doiThangDNVT();
-  }
-
-  // 4. Tính thành tiền tạm ở ô đang nhập
-  function tinhThanhTienDNVT() {
+  function dvTinhThanhTien() {
     var sl = Number(document.getElementById('dvSoLuong').value) || 0;
     var dg = Number(document.getElementById('dvDonGia').value) || 0;
     document.getElementById('dvThanhTienTam').value = dvFormatTien(sl * dg);
   }
 
-  // 5. Khi đổi Tháng sử dụng -> tải lại danh sách đã lưu của tháng đó
-  //    (cảnh báo nếu danh sách chờ hiện tại chưa được lưu)
-  function doiThangDNVT() {
+  function dvDoiThang() {
     var thangVal = document.getElementById('dvThang').value;
     if (!thangVal) return;
 
     if (dvDanhSachCho.length > 0 && thangVal !== dvThangDangXem && dvThangDangXem !== '') {
       Swal.fire({
         title: 'Bạn chưa lưu dữ liệu!',
-        text: 'Danh sách mặt hàng vừa thêm cho tháng ' + dvFormatThangHienThi(dvThangDangXem) +
+        text: 'Danh sách mặt hàng vừa thêm cho tháng ' + formatMonthMY(dvThangDangXem) +
               ' sẽ bị mất nếu chuyển tháng mà chưa bấm Lưu. Cô có chắc muốn tiếp tục?',
         icon: 'warning',
         showCancelButton: true,
@@ -163,41 +132,38 @@
       }).then(function(result) {
         if (result.isConfirmed) {
           dvDanhSachCho = [];
-          renderDanhSachChoDNVT();
-          dvTaiThangHienTai(thangVal);
+          dvRenderDanhSachCho_();
+          dvTaiThangHienTai_(thangVal);
         } else {
           document.getElementById('dvThang').value = dvThangDangXem;
         }
       });
     } else {
-      dvTaiThangHienTai(thangVal);
+      dvTaiThangHienTai_(thangVal);
     }
   }
 
-  function dvTaiThangHienTai(thangVal) {
+  function dvTaiThangHienTai_(thangVal) {
     dvThangDangXem = thangVal;
-    document.getElementById('dvThangHienThi').innerText = dvFormatThangHienThi(thangVal);
-    document.getElementById('dvThangHienThi2').innerText = dvFormatThangHienThi(thangVal);
+    document.getElementById('dvThangHienThi').innerText = formatMonthMY(thangVal);
+    document.getElementById('dvThangHienThi2').innerText = formatMonthMY(thangVal);
     document.getElementById('dvDanhSachDaLuu').innerHTML = '<div class="dv-empty">Đang tải dữ liệu...</div>';
-
-    var maNamHoc = maNamHocHienTai();
 
     google.script.run
       .withSuccessHandler(function(res) {
         dvDanhSachDaLuu = (res && res.danhSach) || [];
-        renderDanhSachDaLuuDNVT(res && res.tong);
-        renderNganSachDNVT(res && res.nganSach);
+        dvRenderDanhSachDaLuu_(res && res.tong);
+        dvRenderNganSach_(res && res.nganSach);
       })
       .withFailureHandler(function(err) {
         dvDanhSachDaLuu = [];
-        document.getElementById('dvDanhSachDaLuu').innerHTML = '<div class="dv-empty">Lỗi tải dữ liệu: ' + err + '</div>';
-        renderNganSachDNVT(null);
+        document.getElementById('dvDanhSachDaLuu').innerHTML = '<div class="dv-empty">Lỗi tải dữ liệu: ' + escapeHtml(err) + '</div>';
+        dvRenderNganSach_(null);
       })
-      .layDeNghiVatTuTheoThang(maNamHoc, thangVal);
+      .dvLayTheoThang(maNamHocHienTai(), thangVal);
   }
 
-  // 6. Thêm 1 mặt hàng vào danh sách CHỜ (chưa lưu lên Sheet)
-  function themMatHangVaoDanhSach() {
+  function dvThemMatHang() {
     var ten = document.getElementById('dvTenMH').value.trim();
     var dvt = document.getElementById('dvDVT').value.trim();
     var sl = Number(document.getElementById('dvSoLuong').value) || 0;
@@ -214,19 +180,15 @@
     }
 
     dvDanhSachCho.push({ tenMatHang: ten, dvt: dvt, soLuong: sl, donGia: dg, ghiChu: ghiChu });
-    renderDanhSachChoDNVT();
+    dvRenderDanhSachCho_();
 
-    document.getElementById('dvTenMH').value = '';
-    document.getElementById('dvDVT').value = '';
-    document.getElementById('dvSoLuong').value = '';
-    document.getElementById('dvDonGia').value = '';
-    document.getElementById('dvGhiChu').value = '';
-    document.getElementById('dvThanhTienTam').value = '';
+    ['dvTenMH', 'dvDVT', 'dvSoLuong', 'dvDonGia', 'dvGhiChu', 'dvThanhTienTam'].forEach(function(id) {
+      document.getElementById(id).value = '';
+    });
     document.getElementById('dvTenMH').focus();
   }
 
-  // 7. Vẽ lại bảng danh sách CHỜ (đang nhập, chưa lưu)
-  function renderDanhSachChoDNVT() {
+  function dvRenderDanhSachCho_() {
     var box = document.getElementById('dvDanhSachCho');
     if (!dvDanhSachCho || dvDanhSachCho.length === 0) {
       box.innerHTML = '<div class="dv-empty">Chưa có mặt hàng nào chờ lưu.</div>';
@@ -239,26 +201,23 @@
 
     dvDanhSachCho.forEach(function(item, idx) {
       html += '<tr>' +
-        '<td>' + item.tenMatHang + '</td>' +
-        '<td>' + (item.dvt || '') + '</td>' +
+        '<td>' + escapeHtml(item.tenMatHang) + '</td>' +
+        '<td>' + escapeHtml(item.dvt || '') + '</td>' +
         '<td>' + item.soLuong + '</td>' +
         '<td>' + dvFormatTien(item.donGia) + '</td>' +
         '<td>' + dvFormatTien(item.soLuong * item.donGia) + '</td>' +
-        '<td><button type="button" class="dv-btn-remove" onclick="xoaDongChoDNVT(' + idx + ')">Xóa</button></td>' +
+        '<td><button type="button" class="dv-btn-remove" onclick="dvXoaDongCho(' + idx + ')">Xóa</button></td>' +
         '</tr>';
     });
-
-    html += '</tbody></table></div>';
-    box.innerHTML = html;
+    box.innerHTML = html + '</tbody></table></div>';
   }
 
-  function xoaDongChoDNVT(idx) {
+  function dvXoaDongCho(idx) {
     dvDanhSachCho.splice(idx, 1);
-    renderDanhSachChoDNVT();
+    dvRenderDanhSachCho_();
   }
 
-  // 8. Vẽ lại bảng danh sách ĐÃ LƯU (đọc từ Sheet của tháng đang xem)
-  function renderDanhSachDaLuuDNVT(tong) {
+  function dvRenderDanhSachDaLuu_(tong) {
     var box = document.getElementById('dvDanhSachDaLuu');
     var tongBox = document.getElementById('dvTongBox');
 
@@ -274,34 +233,31 @@
 
     dvDanhSachDaLuu.forEach(function(item, idx) {
       html += '<tr>' +
-        '<td>' + item.tenMatHang + '</td>' +
-        '<td>' + (item.dvt || '') + '</td>' +
+        '<td>' + escapeHtml(item.tenMatHang) + '</td>' +
+        '<td>' + escapeHtml(item.dvt || '') + '</td>' +
         '<td>' + item.soLuong + '</td>' +
         '<td>' + dvFormatTien(item.donGia) + '</td>' +
         '<td>' + dvFormatTien(item.thanhTien) + '</td>' +
-        '<td>' + (item.ghiChu || '') + '</td>' +
+        '<td>' + escapeHtml(item.ghiChu || '') + '</td>' +
         '<td class="dv-action-cell">' +
-          '<button type="button" class="dv-btn-edit" onclick="suaMatHangDaLuuDNVT(' + idx + ')">Sửa</button>' +
-          '<button type="button" class="dv-btn-remove" onclick="xoaMatHangDaLuuDNVT(' + idx + ')">Xóa</button>' +
+          '<button type="button" class="dv-btn-edit" onclick="dvSuaMatHangDaLuu(' + idx + ')">Sửa</button>' +
+          '<button type="button" class="dv-btn-remove" onclick="dvXoaMatHangDaLuu(' + idx + ')">Xóa</button>' +
         '</td>' +
         '</tr>';
     });
 
-    html += '</tbody></table></div>';
-    box.innerHTML = html;
-
+    box.innerHTML = html + '</tbody></table></div>';
     document.getElementById('dvTongTien').innerText = dvFormatTien(tong);
     tongBox.style.display = 'block';
   }
 
-  // 9. Xóa 1 mặt hàng ĐÃ LƯU trực tiếp trên Sheet (có xác nhận)
-  function xoaMatHangDaLuuDNVT(idx) {
+  function dvXoaMatHangDaLuu(idx) {
     var item = dvDanhSachDaLuu[idx];
     if (!item) return;
 
     Swal.fire({
       title: 'Xóa mặt hàng?',
-      text: 'Cô có chắc muốn xóa "' + item.tenMatHang + '" khỏi phiếu đề nghị tháng ' + dvFormatThangHienThi(dvThangDangXem) + ' không?',
+      text: 'Cô có chắc muốn xóa "' + item.tenMatHang + '" khỏi phiếu đề nghị tháng ' + formatMonthMY(dvThangDangXem) + ' không?',
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#d33',
@@ -309,31 +265,20 @@
       confirmButtonText: 'Xóa',
       cancelButtonText: 'Không'
     }).then(function(result) {
-      if (result.isConfirmed) {
-        var maNamHoc = maNamHocHienTai();
-        google.script.run
-          .withSuccessHandler(function(res) {
-            if (res && res.success) {
-              dvTaiThangHienTai(dvThangDangXem);
-            } else {
-              Swal.fire({ icon: 'error', title: 'Lỗi', text: (res && res.message) || 'Không thể xóa mặt hàng.', confirmButtonColor: '#d33' });
-            }
-          })
-          .withFailureHandler(function(err) {
-            Swal.fire({ icon: 'error', title: 'Lỗi hệ thống!', text: err, confirmButtonColor: '#d33' });
-          })
-          .xoaMatHangDNVT(maNamHoc, dvThangDangXem, idx);
-      }
+      if (!result.isConfirmed) return;
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.success) dvTaiThangHienTai_(dvThangDangXem);
+          else Swal.fire({ icon: 'error', title: 'Lỗi', text: (res && res.message) || 'Không thể xóa mặt hàng.', confirmButtonColor: '#d33' });
+        })
+        .withFailureHandler(function(err) {
+          Swal.fire({ icon: 'error', title: 'Lỗi hệ thống!', text: err, confirmButtonColor: '#d33' });
+        })
+        .dvXoaMatHang(maNamHocHienTai(), dvThangDangXem, idx);
     });
   }
 
-  // 9b. Sửa 1 mặt hàng ĐÃ LƯU: mở hộp thoại chỉnh sửa, bấm Lưu thì ghi thẳng lên Sheet
-  function dvEscapeHtml(s) {
-    return String(s == null ? '' : s)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  }
-
-  function suaMatHangDaLuuDNVT(idx) {
+  function dvSuaMatHangDaLuu(idx) {
     var item = dvDanhSachDaLuu[idx];
     if (!item) return;
 
@@ -342,14 +287,14 @@
       html:
         '<div class="dv-edit-form">' +
           '<label>Tên mặt hàng</label>' +
-          '<input type="text" id="dvEditTen" value="' + dvEscapeHtml(item.tenMatHang) + '">' +
+          '<input type="text" id="dvEditTen" value="' + escapeHtml(item.tenMatHang) + '">' +
           '<div class="dv-edit-row">' +
-            '<div><label>ĐVT</label><input type="text" id="dvEditDVT" value="' + dvEscapeHtml(item.dvt) + '"></div>' +
-            '<div><label>Số lượng</label><input type="number" id="dvEditSL" min="0" step="any" value="' + dvEscapeHtml(item.soLuong) + '"></div>' +
-            '<div><label>Đơn giá</label><input type="number" id="dvEditDG" min="0" step="any" value="' + dvEscapeHtml(item.donGia) + '"></div>' +
+            '<div><label>ĐVT</label><input type="text" id="dvEditDVT" value="' + escapeHtml(item.dvt) + '"></div>' +
+            '<div><label>Số lượng</label><input type="number" id="dvEditSL" min="0" step="any" value="' + escapeHtml(item.soLuong) + '"></div>' +
+            '<div><label>Đơn giá</label><input type="number" id="dvEditDG" min="0" step="any" value="' + escapeHtml(item.donGia) + '"></div>' +
           '</div>' +
           '<label>Ghi chú</label>' +
-          '<input type="text" id="dvEditGhiChu" value="' + dvEscapeHtml(item.ghiChu) + '">' +
+          '<input type="text" id="dvEditGhiChu" value="' + escapeHtml(item.ghiChu) + '">' +
           '<div class="dv-edit-total">Thành tiền: <b id="dvEditTT">0 đ</b></div>' +
         '</div>',
       showCancelButton: true,
@@ -381,13 +326,11 @@
         if (sl <= 0) { Swal.showValidationMessage('Số lượng phải lớn hơn 0!'); return false; }
         if (dg < 0) { Swal.showValidationMessage('Đơn giá không được âm!'); return false; }
 
-        var maNamHoc = maNamHocHienTai();
         return new Promise(function(resolve) {
           google.script.run
             .withSuccessHandler(function(res) {
-              if (res && res.success) {
-                resolve(res);
-              } else {
+              if (res && res.success) resolve(res);
+              else {
                 Swal.showValidationMessage((res && res.message) || 'Không thể lưu thay đổi.');
                 resolve(false);
               }
@@ -396,21 +339,22 @@
               Swal.showValidationMessage('Lỗi hệ thống: ' + err);
               resolve(false);
             })
-            .suaMatHangDNVT(maNamHoc, dvThangDangXem, idx,
+            .dvSuaMatHang(
+              maNamHocHienTai(), dvThangDangXem, idx,
               { tenMatHang: ten, dvt: dvt, soLuong: sl, donGia: dg, ghiChu: ghiChu },
-              item.tenMatHang);
+              item.tenMatHang
+            );
         });
       }
     }).then(function(result) {
       if (result.isConfirmed && result.value) {
-        dvTaiThangHienTai(dvThangDangXem);
+        dvTaiThangHienTai_(dvThangDangXem);
         Swal.fire({ icon: 'success', title: 'Đã cập nhật!', timer: 1300, showConfirmButton: false });
       }
     });
   }
 
-  // 10. Lưu toàn bộ danh sách CHỜ lên Sheet của tháng đang chọn
-  function luuDNVT() {
+  function dvLuu() {
     if (!dvThangDangXem) {
       Swal.fire({ icon: 'warning', title: 'Nhắc nhở', text: 'Vui lòng chọn Tháng sử dụng trước khi lưu!', confirmButtonColor: '#f59e0b', confirmButtonText: 'Đã hiểu' });
       return;
@@ -424,16 +368,14 @@
     btn.disabled = true;
     btn.innerText = 'Đang lưu...';
 
-    var maNamHoc = maNamHocHienTai();
-
     google.script.run
       .withSuccessHandler(function(res) {
         btn.disabled = false;
         btn.innerText = '💾 Lưu danh sách chờ';
         if (res && res.success) {
           dvDanhSachCho = [];
-          renderDanhSachChoDNVT();
-          dvTaiThangHienTai(dvThangDangXem);
+          dvRenderDanhSachCho_();
+          dvTaiThangHienTai_(dvThangDangXem);
           Swal.fire({ icon: 'success', title: 'Thành công!', text: res.message, confirmButtonColor: '#1565c0', confirmButtonText: 'Đồng ý' });
         } else {
           Swal.fire({ icon: 'error', title: 'Lỗi khi lưu!', text: (res && res.message) || 'Không thể lưu dữ liệu.', confirmButtonColor: '#d33' });
@@ -444,13 +386,10 @@
         btn.innerText = '💾 Lưu danh sách chờ';
         Swal.fire({ icon: 'error', title: 'Lỗi hệ thống!', text: err, confirmButtonColor: '#d33' });
       })
-      .luuDeNghiVatTu({ maNamHoc: maNamHoc, thangSuDung: dvThangDangXem, danhSachMatHang: dvDanhSachCho });
+      .dvLuuDeNghi({ maNamHoc: maNamHocHienTai(), thangSuDung: dvThangDangXem, danhSachMatHang: dvDanhSachCho });
   }
 
-  // ==== 12. TAB THỐNG KÊ: chi tiêu theo tháng của cả năm học ====
-
-  // Rút gọn số tiền cho nhãn trên cột biểu đồ: 10500000 -> "10,5 tr", 350000 -> "350k"
-  function dvFormatTienNgan(so) {
+  function dvFormatTienNgan_(so) {
     var n = Number(so) || 0;
     if (n === 0) return '0';
     var a = Math.abs(n), s;
@@ -460,12 +399,11 @@
     return (n < 0 ? '-' : '') + s;
   }
 
-  function dvFormatPhanTram(p) {
+  function dvFormatPhanTram_(p) {
     return (Math.round(p * 10) / 10).toString().replace('.', ',') + '%';
   }
 
-  // Dựng HTML thống kê từ dữ liệu server trả về (hàm thuần, không đụng vào DOM)
-  function dvXayDungHtmlThongKe(res) {
+  function dvXayDungHtmlThongKe_(res) {
     var ds = res.thang || [];
     var budget = Number(res.budget) || 0;
     var tongDaChi = Number(res.tongDaChi) || 0;
@@ -478,10 +416,7 @@
     });
     var trungBinh = coPhieu.length > 0 ? tongDaChi / coPhieu.length : 0;
 
-    var html = '';
-
-    // --- Khối tổng quan ---
-    html += '<div class="dv-budget-box">';
+    var html = '<div class="dv-budget-box">';
     html += '<div class="dv-budget-item"><span class="dv-budget-label">Ngân sách dự trù (cả năm học)</span>' +
             '<span class="dv-budget-value">' + dvFormatTien(budget) + '</span></div>';
     html += '<div class="dv-budget-item"><span class="dv-budget-label">Tổng đã chi</span>' +
@@ -492,7 +427,7 @@
       var pct = tongDaChi / budget * 100;
       html += '<div class="dv-tk-progress"><div class="dv-tk-progress-bar' + (pct > 100 ? ' dv-tk-vuot' : '') +
               '" style="width:' + Math.min(100, pct) + '%"></div></div>' +
-              '<div class="dv-tk-progress-note">Đã dùng ' + dvFormatPhanTram(pct) + ' ngân sách' +
+              '<div class="dv-tk-progress-note">Đã dùng ' + dvFormatPhanTram_(pct) + ' ngân sách' +
               (pct > 100 ? ' (vượt ngân sách)' : '') + '</div>';
     }
     if (coPhieu.length > 0) {
@@ -505,131 +440,92 @@
     }
     html += '</div>';
 
-    // --- Biểu đồ cột theo tháng ---
-    html += '<div class="dv-section-title">📈 Chi tiêu theo tháng</div>';
-    html += '<div class="dv-chart-card"><div class="dv-chart">';
+    html += '<div class="dv-section-title">📈 Chi tiêu theo tháng</div><div class="dv-chart-card"><div class="dv-chart">';
     ds.forEach(function(t) {
       var cls = 'dv-chart-col';
       if (!t.coPhieu) cls += ' dv-chart-empty';
       else if (thangMax && t.nam === thangMax.nam && t.thang === thangMax.thang) cls += ' dv-chart-max';
 
       var chieuCao = (t.coPhieu && maxTong > 0) ? Math.max(3, Math.round(t.tong / maxTong * 125)) : 0;
-      var click = t.coPhieu ? ' onclick="moThangTuThongKeDNVT(' + t.nam + ',' + t.thang + ')"' : '';
+      var click = t.coPhieu ? ' onclick="dvMoThangTuThongKe(' + t.nam + ',' + t.thang + ')"' : '';
       html += '<div class="' + cls + '"' + click + '>' +
                 '<div class="dv-chart-area">' +
-                  '<div class="dv-chart-val">' + (t.coPhieu ? dvFormatTienNgan(t.tong) : '–') + '</div>' +
+                  '<div class="dv-chart-val">' + (t.coPhieu ? dvFormatTienNgan_(t.tong) : '–') + '</div>' +
                   (chieuCao > 0 ? '<div class="dv-chart-bar" style="height:' + chieuCao + 'px"></div>' : '') +
                 '</div>' +
                 '<div class="dv-chart-lbl">T' + t.thang + '</div>' +
               '</div>';
     });
-    html += '</div></div>';
-    html += '<div class="dv-chart-hint">Bấm vào một cột để xem phiếu của tháng đó</div>';
+    html += '</div></div><div class="dv-chart-hint">Bấm vào một cột để xem phiếu của tháng đó</div>';
 
-    // --- Bảng chi tiết ---
     html += '<div class="dv-section-title">🗓️ Chi tiết từng tháng</div>';
     if (coPhieu.length === 0) {
-      html += '<div class="dv-empty">Năm học này chưa có phiếu đề nghị nào.</div>';
-      return html;
+      return html + '<div class="dv-empty">Năm học này chưa có phiếu đề nghị nào.</div>';
     }
+
     html += '<div class="dv-table-wrap"><table class="dv-table dv-tk-table"><thead><tr>' +
             '<th>Tháng</th><th class="dv-num">Số MH</th><th class="dv-num">Chi tiêu</th><th class="dv-num">Lũy kế</th><th class="dv-num">% NS</th>' +
             '</tr></thead><tbody>';
     var tongSoMH = 0;
     coPhieu.forEach(function(t) {
       tongSoMH += Number(t.soMatHang) || 0;
-      html += '<tr class="dv-tk-row" onclick="moThangTuThongKeDNVT(' + t.nam + ',' + t.thang + ')">' +
+      html += '<tr class="dv-tk-row" onclick="dvMoThangTuThongKe(' + t.nam + ',' + t.thang + ')">' +
                 '<td>T' + t.thang + '/' + t.nam + '</td>' +
                 '<td class="dv-num">' + t.soMatHang + '</td>' +
                 '<td class="dv-num">' + dvFormatTien(t.tong) + '</td>' +
                 '<td class="dv-num">' + dvFormatTien(t.luyKe) + '</td>' +
-                '<td class="dv-num">' + (budget > 0 ? dvFormatPhanTram(t.tong / budget * 100) : '–') + '</td>' +
+                '<td class="dv-num">' + (budget > 0 ? dvFormatPhanTram_(t.tong / budget * 100) : '–') + '</td>' +
               '</tr>';
     });
     html += '<tr class="dv-tk-total"><td>Cộng</td><td class="dv-num">' + tongSoMH + '</td>' +
             '<td class="dv-num">' + dvFormatTien(tongDaChi) + '</td><td></td>' +
-            '<td class="dv-num">' + (budget > 0 ? dvFormatPhanTram(tongDaChi / budget * 100) : '–') + '</td></tr>';
-    html += '</tbody></table></div>';
-    return html;
+            '<td class="dv-num">' + (budget > 0 ? dvFormatPhanTram_(tongDaChi / budget * 100) : '–') + '</td></tr>';
+    return html + '</tbody></table></div>';
   }
 
-  function taiThongKeDNVT() {
+  function dvTaiThongKe() {
     var box = document.getElementById('dvThongKeNoiDung');
     box.innerHTML = '<div class="dv-empty">Đang tải thống kê...</div>';
 
     google.script.run
       .withSuccessHandler(function(res) {
         if (!res || !res.success) {
-          box.innerHTML = '<div class="dv-empty">' + ((res && res.message) || 'Không tải được thống kê.') + '</div>';
+          box.innerHTML = '<div class="dv-empty">' + escapeHtml((res && res.message) || 'Không tải được thống kê.') + '</div>';
           return;
         }
         document.getElementById('dvTkNamHoc').innerText = res.tenNamHoc ? 'Năm học ' + res.tenNamHoc : '';
-        box.innerHTML = dvXayDungHtmlThongKe(res);
+        box.innerHTML = dvXayDungHtmlThongKe_(res);
       })
       .withFailureHandler(function(err) {
-        box.innerHTML = '<div class="dv-empty">Lỗi tải thống kê: ' + err + '</div>';
+        box.innerHTML = '<div class="dv-empty">Lỗi tải thống kê: ' + escapeHtml(err) + '</div>';
       })
-      .thongKeDNVT(maNamHocHienTai());
+      .dvThongKe(maNamHocHienTai());
   }
 
-  // Bấm vào 1 tháng trong thống kê -> quay lại tab Nhập, hiển thị phiếu của tháng đó
-  function moThangTuThongKeDNVT(nam, thang) {
+  function dvMoThangTuThongKe(nam, thang) {
     document.getElementById('dvThang').value = nam + '-' + (thang < 10 ? '0' : '') + thang;
-    chuyenTabDNVT('nhap');
-    doiThangDNVT();
+    dvChuyenTab('nhap');
+    dvDoiThang();
   }
 
-  // 11. Xuất Excel / PDF phiếu đề nghị vật tư của tháng đang chọn
-  function xuatDNVT(dinhDang) {
+  function dvXuat(dinhDang) {
     if (!dvThangDangXem) {
       Swal.fire({ icon: 'warning', title: 'Nhắc nhở', text: 'Vui lòng chọn Tháng sử dụng trước khi xuất file!', confirmButtonColor: '#f59e0b', confirmButtonText: 'Đã hiểu' });
       return;
     }
     var maNamHoc = maNamHocHienTai();
-
-    var newTab = window.open('about:blank', '_blank');
-    if (newTab) {
-      newTab.document.write(
-        '<!DOCTYPE html><html><head><title>Đang tải phiếu...</title><meta charset="utf-8">' +
-        '<style>' +
-        '  body { font-family: Arial, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; background-color: #f4f6f9; }' +
-        '  .card { background: #fff; padding: 35px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); text-align: center; max-width: 420px; }' +
-        '  .spinner { border: 4px solid #bbdefb; border-top: 4px solid #1565c0; border-radius: 50%; width: 45px; height: 45px; animation: spin 0.9s linear infinite; margin: 0 auto 18px auto; }' +
-        '  @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }' +
-        '  h3 { color: #1565c0; margin: 0 0 10px 0; font-size: 20px; }' +
-        '  p { color: #6c757d; font-size: 14px; margin: 0; line-height: 1.5; }' +
-        '  .btn { display: inline-block; margin-top: 15px; padding: 10px 20px; background: #1565c0; color: #fff; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px; }' +
-        '</style></head><body>' +
-        '  <div class="card">' +
-        '    <div class="spinner" id="iconSpinner"></div>' +
-        '    <h3 id="txtTitle">⏳ Đang tạo phiếu</h3>' +
-        '    <p id="txtDesc">Dữ liệu đang được tổng hợp. Cô vui lòng đợi giây lát...</p>' +
-        '    <div id="btnContainer"></div>' +
-        '  </div>' +
-        '</body></html>'
-      );
-    }
-
-    google.script.run
-      .withSuccessHandler(function(res) {
-        if (res && res.success) {
-          if (newTab) {
-            newTab.document.getElementById('iconSpinner').style.display = 'none';
-            newTab.document.getElementById('txtTitle').innerText = "✅ Tải file thành công!";
-            newTab.document.getElementById('txtDesc').innerHTML = "File <b>" + res.fileName + "</b> đang tự động tải xuống thư mục Downloads.";
-            newTab.document.getElementById('btnContainer').innerHTML =
-              '<a href="' + res.downloadUrl + '" class="btn">Click vào đây nếu file chưa tải về</a>';
-            newTab.location.href = res.downloadUrl;
-          }
-        } else {
-          if (newTab) newTab.close();
-          Swal.fire({ icon: 'error', title: 'Thất bại', text: (res && res.message) || 'Không thể tạo file xuất.', confirmButtonColor: '#d33' });
-        }
-      })
-      .withFailureHandler(function(err) {
-        if (newTab) newTab.close();
-        Swal.fire({ icon: 'error', title: 'Lỗi hệ thống!', text: err, confirmButtonColor: '#d33' });
-      })
-      .xuatFileDNVT(dvThangDangXem, maNamHoc, dinhDang);
+    xuatFileQuaTabMoi({
+      tabTitle: 'Đang tải phiếu...',
+      heading: '⏳ Đang tạo phiếu',
+      description: 'Dữ liệu đang được tổng hợp. Cô vui lòng đợi giây lát...',
+      accentColor: '#1565c0',
+      spinnerTrackColor: '#bbdefb',
+      invoke: function(onSuccess, onFailure) {
+        google.script.run
+          .withSuccessHandler(onSuccess)
+          .withFailureHandler(onFailure)
+          .dvXuatFile(dvThangDangXem, maNamHoc, dinhDang);
+      }
+    });
   }
 </script>

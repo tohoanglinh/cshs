@@ -1,27 +1,21 @@
 <script>
-  var globalHeaders = [];
-  var globalDataGV = [];
+  var nsHeaders = [];
+  var nsDataGV = [];
+  var nsChartInstances = {};
 
-  document.addEventListener("DOMContentLoaded", function() {
-    taiDanhSachGV();
-  });
+  function nsKhoiTao() {
+    nsTaiDanhSach();
+  }
 
-  function chuyenTabNhanSu(tabName) {
-    // 1. Bỏ active ở tất cả các nút
+  function nsChuyenTab(tabName) {
     document.getElementById('btnTabDS').classList.remove('active');
     document.getElementById('btnTabCapNhat').classList.remove('active');
-    if (document.getElementById('btnTabThongKe')) {
-      document.getElementById('btnTabThongKe').classList.remove('active');
-    }
+    if (document.getElementById('btnTabThongKe')) document.getElementById('btnTabThongKe').classList.remove('active');
 
-    // 2. Ẩn toàn bộ các Tab
     document.getElementById('tabDanhSach').style.display = 'none';
     document.getElementById('tabCapNhat').style.display = 'none';
-    if (document.getElementById('tabThongKe')) {
-      document.getElementById('tabThongKe').style.display = 'none';
-    }
+    if (document.getElementById('tabThongKe')) document.getElementById('tabThongKe').style.display = 'none';
 
-    // 3. Hiển thị Tab được chọn
     if (tabName === 'danhSach') {
       document.getElementById('btnTabDS').classList.add('active');
       document.getElementById('tabDanhSach').style.display = 'block';
@@ -29,115 +23,26 @@
       document.getElementById('btnTabCapNhat').classList.add('active');
       document.getElementById('tabCapNhat').style.display = 'block';
     } else if (tabName === 'thongKe') {
-      if (document.getElementById('btnTabThongKe')) {
-        document.getElementById('btnTabThongKe').classList.add('active');
-      }
+      if (document.getElementById('btnTabThongKe')) document.getElementById('btnTabThongKe').classList.add('active');
       if (document.getElementById('tabThongKe')) {
         document.getElementById('tabThongKe').style.display = 'block';
-        renderThongKeNhanSu(); // Vẽ số liệu tổng quan + biểu đồ khi bật tab
+        nsRenderThongKe();
       }
     }
   }
 
-  function locThongKeNhanSu() {
-    // UI tab Thống kê đang phát triển (chỉ có placeholder), chưa có bảng thật.
-    // Thoát sớm để tránh lỗi "Cannot set properties of null" khi các phần tử dưới đây chưa tồn tại.
-    if (!document.getElementById('thNhanSuTK') || !document.getElementById('tbNhanSuTKBody') || !document.getElementById('tkKetQuaCount')) {
-      return;
-    }
-
-    var thangChon = document.getElementById('selectThangSinh').value;
-    var khoiChon = document.getElementById('selectKhoi').value;
-
-    // Xác định vị trí cột Ngày sinh và Lớp
-    var idxNgaySinh = globalHeaders.findIndex(function(h) {
-      return boDauTiengViet(h).includes('ngay sinh');
-    });
-
-    var idxLop = globalHeaders.findIndex(function(h) {
-      var title = boDauTiengViet(h);
-      return title === 'lop' || title.includes('lop');
-    });
-
-    var filtered = globalDataGV.filter(function(item) {
-      var matchThang = true;
-      var matchKhoi = true;
-
-      // Lọc theo Tháng
-      if (thangChon !== "" && idxNgaySinh !== -1) {
-        var valNgaySinh = formatGiaTriHienThi(item.values[idxNgaySinh]); // Định dạng dd/MM/yyyy
-        if (valNgaySinh && valNgaySinh.includes('/')) {
-          var parts = valNgaySinh.split('/');
-          var monthVal = parseInt(parts[1], 10);
-          matchThang = (monthVal === parseInt(thangChon, 10));
-        } else {
-          matchThang = false;
-        }
-      }
-
-      // Lọc theo Khối (Ví dụ: Lớp "1A1", "1B0" -> Khối 1)
-      if (khoiChon !== "" && idxLop !== -1) {
-        var valLop = (item.values[idxLop] || "").toString().trim();
-        matchKhoi = valLop.startsWith(khoiChon);
-      }
-
-      return matchThang && matchKhoi;
-    });
-
-    // Hiển thị tiêu đề cột
-    var tr = '<tr>';
-    globalHeaders.forEach(function(h) { tr += '<th>' + h + '</th>'; });
-    tr += '</tr>';
-    document.getElementById('thNhanSuTK').innerHTML = tr;
-
-    // Hiển thị dữ liệu
-    var tbody = document.getElementById('tbNhanSuTKBody');
-    document.getElementById('tkKetQuaCount').innerText = 'Tìm thấy: ' + filtered.length + ' nhân sự';
-
-    if (filtered.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="' + globalHeaders.length + '" style="text-align: center;">Không có dữ liệu phù hợp.</td></tr>';
-      return;
-    }
-
-    var html = '';
-    filtered.forEach(function(item) {
-      html += '<tr>';
-      item.values.forEach(function(val) {
-        html += '<td>' + formatGiaTriHienThi(val) + '</td>';
-      });
-      html += '</tr>';
-    });
-    tbody.innerHTML = html;
-  }
-
-  function thongBaoDep(bieuIcon, noiDung) {
-    Swal.fire({
-      icon: bieuIcon, title: noiDung, toast: true, position: 'top-end',
-      showConfirmButton: false, timer: 2000, timerProgressBar: true
-    });
-  }
-
-  // Định dạng an toàn mọi giá trị lấy từ Sheet để hiển thị:
-  // - Nếu là Date (vd cột "Ngày sinh"): format dd/MM/yyyy thay vì in thô kiểu "Tue Dec 13 1961..."
-  // - Nếu null/undefined: trả về chuỗi rỗng
-  // - Còn lại: ép chuỗi bình thường
-  function formatGiaTriHienThi(val) {
+  function nsFormatGiaTri(val) {
     if (val === undefined || val === null) return '';
     if (val instanceof Date) {
       if (isNaN(val.getTime())) return '';
       var d = ('0' + val.getDate()).slice(-2);
       var m = ('0' + (val.getMonth() + 1)).slice(-2);
-      var y = val.getFullYear();
-      return d + '/' + m + '/' + y;
+      return d + '/' + m + '/' + val.getFullYear();
     }
     return val.toString();
   }
 
-  function taiDanhSachGV() {
-    // Lấy giá trị trực tiếp từ ô chọn chung ngoài Trang chủ
-    var selectNamHocEl = document.getElementById('globalSelectNamHoc');
-    var tenSheet = selectNamHocEl ? selectNamHocEl.value : "2627";
-    
+  function nsTaiDanhSach() {
     document.getElementById('tbNhanSuBody').innerHTML = '<tr><td style="text-align: center;">Đang tải dữ liệu...</td></tr>';
 
     google.script.run
@@ -149,191 +54,145 @@
         }
         if (res.loi) {
           document.getElementById('tbNhanSuBody').innerHTML =
-            '<tr><td style="text-align: center; color:#d32f2f;">Lỗi: ' + res.loi + '</td></tr>';
-          thongBaoDep('error', 'Lỗi: ' + res.loi);
+            '<tr><td style="text-align: center; color:#d32f2f;">Lỗi: ' + escapeHtml(res.loi) + '</td></tr>';
+          thongBaoToast('error', 'Lỗi: ' + res.loi);
           return;
         }
 
-        globalHeaders = res.headers || [];
-        globalDataGV = res.data || [];
-        
-        taoTieuDeBang(globalHeaders);
-        hienThiBangDanhSach(globalDataGV);
-        capNhatDropdownForm(globalDataGV);
-        taoFormInputDong(globalHeaders);
+        nsHeaders = res.headers || [];
+        nsDataGV = res.data || [];
 
-        // Nếu đang mở sẵn tab Thống kê (vd: vừa đổi năm học) -> vẽ lại số liệu/biểu đồ theo dữ liệu mới
+        nsTaoTieuDeBang_(nsHeaders);
+        nsHienThiBang_(nsDataGV);
+        nsCapNhatDropdownForm_(nsDataGV);
+        nsTaoFormInputDong_(nsHeaders);
+
         var tabTK = document.getElementById('tabThongKe');
-        if (tabTK && tabTK.style.display === 'block') {
-          renderThongKeNhanSu();
-        }
+        if (tabTK && tabTK.style.display === 'block') nsRenderThongKe();
       })
       .withFailureHandler(function(err) {
         var msg = (err && err.message) ? err.message : err;
         document.getElementById('tbNhanSuBody').innerHTML =
-          '<tr><td style="text-align: center; color:#d32f2f;">Lỗi tải dữ liệu: ' + msg + '</td></tr>';
-        thongBaoDep('error', 'Lỗi tải dữ liệu: ' + msg);
+          '<tr><td style="text-align: center; color:#d32f2f;">Lỗi tải dữ liệu: ' + escapeHtml(msg) + '</td></tr>';
+        thongBaoToast('error', 'Lỗi tải dữ liệu: ' + msg);
       })
-      .layDanhSachGVTheoSheet(tenSheet);
+      .nsLayDanhSach(maNamHocHienTai());
   }
 
-  function taoTieuDeBang(headers) {
-    var tr = '<tr>';
-    headers.forEach(function(h) { tr += '<th>' + h + '</th>'; });
-    tr += '</tr>';
-    document.getElementById('thNhanSu').innerHTML = tr;
+  function nsTaoTieuDeBang_(headers) {
+    document.getElementById('thNhanSu').innerHTML =
+      '<tr>' + headers.map(function(h) { return '<th>' + escapeHtml(h) + '</th>'; }).join('') + '</tr>';
   }
 
-  function hienThiBangDanhSach(data) {
+  function nsHienThiBang_(data) {
     var tbody = document.getElementById('tbNhanSuBody');
     if (!data || data.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="' + globalHeaders.length + '" style="text-align: center;">Chưa có dữ liệu.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="' + (nsHeaders.length || 1) + '" style="text-align: center;">Chưa có dữ liệu.</td></tr>';
       return;
     }
-    var html = '';
-    data.forEach(function(item) {
-      html += '<tr>';
-      item.values.forEach(function(val, idx) {
-        var str = formatGiaTriHienThi(val);
-        var headerName = globalHeaders[idx] ? globalHeaders[idx].toString().toLowerCase() : '';
 
+    tbody.innerHTML = data.map(function(item) {
+      var cells = item.values.map(function(val, idx) {
+        var str = nsFormatGiaTri(val);
+        var headerName = nsHeaders[idx] ? nsHeaders[idx].toString().toLowerCase() : '';
         if (headerName.includes('điện thoại') || headerName.includes('sđt') || headerName.includes('phone')) {
-          if (str && !str.startsWith('0') && !str.startsWith('+')) {
-            str = '0' + str;
-          }
+          if (str && !str.startsWith('0') && !str.startsWith('+')) str = '0' + str;
         }
-        html += '<td>' + str + '</td>';
-      });
-      html += '</tr>';
-    });
-    tbody.innerHTML = html;
+        return '<td>' + escapeHtml(str) + '</td>';
+      }).join('');
+      return '<tr>' + cells + '</tr>';
+    }).join('');
   }
 
-  // Hàm chuyển đổi chuỗi Tiếng Việt có dấu thành không dấu
-  function boDauTiengViet(str) {
-    if (!str) return '';
-    return str.toString()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/đ/g, 'd').replace(/Đ/g, 'D')
-      .toLowerCase();
-  }
-
-  // Hàm tìm kiếm & Lọc kết hợp (Tìm theo Từ khóa + Tháng sinh + Khối lớp)
-  function timKiemNhanSu() {
-    var rawKeyword = document.getElementById('inputSearch').value.trim();
-    var keywordNoAccents = boDauTiengViet(rawKeyword);
-
+  function nsTimKiem() {
+    var keywordNoAccents = boDauTiengViet(document.getElementById('inputSearch').value.trim());
     var selectThangEl = document.getElementById('selectThangSinh');
     var selectKhoiEl = document.getElementById('selectKhoi');
+    var thangChon = selectThangEl ? selectThangEl.value : '';
+    var khoiChon = selectKhoiEl ? selectKhoiEl.value : '';
 
-    var thangChon = selectThangEl ? selectThangEl.value : "";
-    var khoiChon = selectKhoiEl ? selectKhoiEl.value : "";
-
-    // Tìm chỉ số cột Ngày sinh và Cột Lớp
-    var idxNgaySinh = globalHeaders.findIndex(function(h) {
-      return boDauTiengViet(h).includes('ngay sinh');
-    });
-
-    var idxLop = globalHeaders.findIndex(function(h) {
+    var idxNgaySinh = nsHeaders.findIndex(function(h) { return boDauTiengViet(h).includes('ngay sinh'); });
+    var idxLop = nsHeaders.findIndex(function(h) {
       var title = boDauTiengViet(h);
       return title === 'lop' || title.includes('lop');
     });
 
-    var filtered = globalDataGV.filter(function(item) {
-      // 1. Lọc theo Từ khóa tìm kiếm
-      var textRow = item.values.join(" ");
-      var textRowNoAccents = boDauTiengViet(textRow);
-      var matchKeyword = textRowNoAccents.includes(keywordNoAccents);
+    var filtered = nsDataGV.filter(function(item) {
+      var matchKeyword = boDauTiengViet(item.values.join(' ')).includes(keywordNoAccents);
 
-      // 2. Lọc theo Tháng sinh
       var matchThang = true;
-      if (thangChon !== "" && idxNgaySinh !== -1) {
-        var valNgaySinh = formatGiaTriHienThi(item.values[idxNgaySinh]);
+      if (thangChon !== '' && idxNgaySinh !== -1) {
+        var valNgaySinh = nsFormatGiaTri(item.values[idxNgaySinh]);
         if (valNgaySinh && valNgaySinh.includes('/')) {
-          var parts = valNgaySinh.split('/');
-          var monthVal = parseInt(parts[1], 10);
-          matchThang = (monthVal === parseInt(thangChon, 10));
+          matchThang = parseInt(valNgaySinh.split('/')[1], 10) === parseInt(thangChon, 10);
         } else {
           matchThang = false;
         }
       }
 
-      // 3. Lọc theo Khối lớp (VD: Lớp "1A1", "1B0" -> Bắt đầu bằng "1")
       var matchKhoi = true;
-      if (khoiChon !== "" && idxLop !== -1) {
-        var valLop = (item.values[idxLop] || "").toString().trim();
+      if (khoiChon !== '' && idxLop !== -1) {
+        var valLop = (item.values[idxLop] || '').toString().trim();
         matchKhoi = valLop.startsWith(khoiChon);
       }
 
       return matchKeyword && matchThang && matchKhoi;
     });
 
-    hienThiBangDanhSach(filtered);
+    nsHienThiBang_(filtered);
   }
 
-  function capNhatDropdownForm(data) {
+  function nsCapNhatDropdownForm_(data) {
     var select = document.getElementById('selectGVChon');
     select.innerHTML = '<option value="">-- Thêm nhân sự mới --</option>';
 
-    var nameColIdx = globalHeaders.findIndex(function(h) {
+    var nameColIdx = nsHeaders.findIndex(function(h) {
       var title = h.toString().toLowerCase();
       return title.includes('họ tên') || title.includes('họ và tên') || title.includes('tên');
     });
-
     if (nameColIdx === -1) nameColIdx = 0;
 
     data.forEach(function(item, index) {
-      var nameVal = item.values[nameColIdx] || 'Nhân sự ' + (index + 1);
-      select.innerHTML += '<option value="' + index + '">' + nameVal + '</option>';
+      var nameVal = item.values[nameColIdx] || ('Nhân sự ' + (index + 1));
+      select.innerHTML += '<option value="' + index + '">' + escapeHtml(nameVal) + '</option>';
     });
   }
 
-  function taoFormInputDong(headers) {
+  function nsTaoFormInputDong_(headers) {
     var container = document.getElementById('dynamicInputsContainer');
     container.innerHTML = '';
 
     headers.forEach(function(header, index) {
       var div = document.createElement('div');
       div.className = 'ns-form-group';
-      
+
       var label = document.createElement('label');
       label.innerText = header + ':';
       div.appendChild(label);
 
       var headerName = header.toString().trim().toLowerCase();
       var headerNoAccent = boDauTiengViet(headerName);
-
-      // Các cột chỉ hiển thị, dữ liệu nạp từ Google Sheet, không cho nhập/sửa tay
       var isKhoaHoanToan = headerNoAccent.includes('stt') ||
-                           headerNoAccent.includes('ma nhan vien') ||
-                           headerNoAccent.includes('tham nien');
+        headerNoAccent.includes('ma nhan vien') ||
+        headerNoAccent.includes('tham nien');
 
-      // Đặt đồng bộ ID dạng dynInput_
       if (headerName === 'xe' || headerName.includes('đi xe')) {
         var select = document.createElement('select');
         select.id = 'dynInput_' + index;
         select.className = 'ns-input-field';
-        select.innerHTML = `
-          <option value="">-- Không --</option>
-          <option value="x">x (Có đi xe)</option>
-        `;
+        select.innerHTML = '<option value="">-- Không --</option><option value="x">x (Có đi xe)</option>';
         if (isKhoaHoanToan) select.disabled = true;
         div.appendChild(select);
       } else {
         var input = document.createElement('input');
-        input.type = 'text';
         input.id = 'dynInput_' + index;
         input.className = 'ns-input-field';
-        
-        // Nếu là Ngày sinh -> Chuyển sang ô Chọn Lịch (Datepicker)
         if (headerNoAccent.includes('ngay sinh') || headerName.includes('ngày sinh')) {
           input.type = 'date';
         } else {
           input.type = 'text';
           input.placeholder = 'Nhập ' + header;
         }
-
         if (isKhoaHoanToan) {
           input.disabled = true;
           input.classList.add('ns-input-locked');
@@ -346,12 +205,12 @@
     });
   }
 
-  function doDuLieuVaoForm() {
+  function nsDoDuLieuVaoForm() {
     var index = document.getElementById('selectGVChon').value;
     var btnDelete = document.getElementById('btnXoaGV');
-    
-    if (index === "" || index === undefined) {
-      globalHeaders.forEach(function(_, idx) {
+
+    if (index === '' || index === undefined) {
+      nsHeaders.forEach(function(_, idx) {
         var el = document.getElementById('dynInput_' + idx);
         if (el) el.value = '';
       });
@@ -359,70 +218,51 @@
       return;
     }
 
-    var item = globalDataGV[index];
+    var item = nsDataGV[index];
     if (item && item.values) {
-      globalHeaders.forEach(function(header, idx) {
+      nsHeaders.forEach(function(header, idx) {
         var el = document.getElementById('dynInput_' + idx);
-        if (el) {
-          var val = formatGiaTriHienThi(item.values[idx]);
-          var headerName = header.toString().trim().toLowerCase();
-          
-          if (headerName === 'xe' || headerName.includes('đi xe')) {
-            el.value = (val.toLowerCase() === 'x') ? 'x' : '';
-          } else if (headerName.includes('ngày sinh') || headerName.includes('ngay sinh')) {
-            el.value = formatToInputDate(val);
-          } else {
-            el.value = val;
-          }
+        if (!el) return;
+        var val = nsFormatGiaTri(item.values[idx]);
+        var headerName = header.toString().trim().toLowerCase();
+
+        if (headerName === 'xe' || headerName.includes('đi xe')) {
+          el.value = val.toLowerCase() === 'x' ? 'x' : '';
+        } else if (headerName.includes('ngày sinh') || headerName.includes('ngay sinh')) {
+          el.value = nsFormatToInputDate_(val);
+        } else {
+          el.value = val;
         }
       });
       if (btnDelete) btnDelete.style.display = 'inline-block';
     }
   }
 
-  function luuThongTinNhanSu() {
-    // Lấy giá trị trực tiếp từ ô chọn chung ngoài Trang chủ
-    var selectNamHocEl = document.getElementById('globalSelectNamHoc');
-    var tenSheet = selectNamHocEl ? selectNamHocEl.value : "2627";
+  function nsLuuThongTin() {
     var idx = document.getElementById('selectGVChon').value;
     var rowValues = [];
 
-    // Lưu ý: ô Ngày sinh là <input type="date">, nên .value của nó LUÔN ở
-    // định dạng ISO "YYYY-MM-DD" (chuẩn của trình duyệt) — không cần và
-    // KHÔNG ĐƯỢC gán ngược chuỗi "DD/MM/YYYY" vào input này, vì input
-    // type="date" sẽ coi đó là giá trị không hợp lệ và tự xóa trắng, khiến
-    // dữ liệu bị đọc thành rỗng ở bước build rowValues bên dưới (đây là
-    // nguyên nhân gây mất Ngày sinh khi Lưu). Việc chuyển sang DD/MM/YYYY
-    // để ghi vào Sheet đã được xử lý đúng bởi formatToSheetDate() bên dưới.
-
-    globalHeaders.forEach(function(headerText, colIdx) {
+    nsHeaders.forEach(function(headerText, colIdx) {
       var el = document.getElementById('dynInput_' + colIdx);
       var val = el ? el.value.trim() : '';
-
       var headerLower = headerText.toString().toLowerCase();
-      // Nếu là ô Ngày sinh, chuyển YYYY-MM-DD thành DD/MM/YYYY trước khi lưu
       if (headerLower.includes('ngày sinh') || headerLower.includes('ngay sinh')) {
-        val = formatToSheetDate(val);
+        val = nsFormatToSheetDate_(val);
       }
-
       rowValues.push(val);
     });
 
-    // Linh hoạt kiểm tra cả rowNum lẫn rowIndex
     var rowNum = null;
-    if (idx !== "" && globalDataGV[idx]) {
-      rowNum = globalDataGV[idx].rowNum || globalDataGV[idx].rowIndex || null;
+    if (idx !== '' && nsDataGV[idx]) {
+      rowNum = nsDataGV[idx].rowNum || nsDataGV[idx].rowIndex || null;
     }
 
-    // Khóa nút Lưu + đổi chữ thành "Đang lưu..." để người dùng biết hệ thống đang xử lý,
-    // tránh cảm giác đứng máy trong lúc chờ Apps Script ghi lên Google Sheet.
     var btnLuu = document.getElementById('btnLuuNhanSu');
     var chuNutGoc = btnLuu ? btnLuu.innerHTML : '';
     if (btnLuu) {
       btnLuu.disabled = true;
       btnLuu.innerHTML = '⏳ Đang lưu...';
     }
-
     function khoiPhucNutLuu() {
       if (btnLuu) {
         btnLuu.disabled = false;
@@ -434,305 +274,248 @@
       .withSuccessHandler(function(res) {
         khoiPhucNutLuu();
         if (res.success) {
-          thongBaoDep('success', res.message);
-          taiDanhSachGV();
-          chuyenTabNhanSu('danhSach');
+          thongBaoToast('success', res.message);
+          nsTaiDanhSach();
+          nsChuyenTab('danhSach');
         } else {
-          thongBaoDep('error', 'Lỗi: ' + res.message);
+          thongBaoToast('error', 'Lỗi: ' + res.message);
         }
       })
       .withFailureHandler(function(err) {
         khoiPhucNutLuu();
-        thongBaoDep('error', 'Lỗi hệ thống: ' + ((err && err.message) ? err.message : err));
+        thongBaoToast('error', 'Lỗi hệ thống: ' + ((err && err.message) ? err.message : err));
       })
-      .luuNhanSuToSheet(tenSheet, rowValues, rowNum);
+      .nsLuu(maNamHocHienTai(), rowValues, rowNum);
   }
 
-  function xoaNhanSu() {
+  function nsXoaNhanSu() {
     var idx = document.getElementById('selectGVChon').value;
-
-    if (idx === "" || idx === null || idx === undefined) {
-      thongBaoDep('warning', 'Vui lòng chọn 1 nhân sự từ danh sách để xóa!');
+    if (idx === '' || idx === null || idx === undefined) {
+      thongBaoToast('warning', 'Vui lòng chọn 1 nhân sự từ danh sách để xóa!');
       return;
     }
 
-    var item = globalDataGV[idx];
+    var item = nsDataGV[idx];
     var rowNum = item.rowNum || item.rowIndex;
 
     Swal.fire({
       title: 'Xác nhận xóa?',
-      text: "Cô có chắc chắn muốn xóa nhân sự này không?",
+      text: 'Cô có chắc chắn muốn xóa nhân sự này không?',
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#d32f2f',
       cancelButtonColor: '#6c757d',
       confirmButtonText: 'Đồng ý xóa',
       cancelButtonText: 'Hủy'
-    }).then((result) => {
-      if (result.isConfirmed) {
-        // Lấy giá trị trực tiếp từ ô chọn chung ngoài Trang chủ
-        var selectNamHocEl = document.getElementById('globalSelectNamHoc');
-        var tenSheet = selectNamHocEl ? selectNamHocEl.value : "2627";
-        google.script.run
-          .withSuccessHandler(function(res) {
-            if (res.success) {
-              thongBaoDep('success', res.message);
-              taiDanhSachGV();
-              chuyenTabNhanSu('danhSach');
-            } else {
-              thongBaoDep('error', 'Lỗi: ' + res.message);
-            }
-          })
-          .withFailureHandler(function(err) {
-            thongBaoDep('error', 'Lỗi hệ thống: ' + ((err && err.message) ? err.message : err));
-          })
-          .xoaNhanSuFromSheet(tenSheet, rowNum);
-      }
+    }).then(function(result) {
+      if (!result.isConfirmed) return;
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res.success) {
+            thongBaoToast('success', res.message);
+            nsTaiDanhSach();
+            nsChuyenTab('danhSach');
+          } else {
+            thongBaoToast('error', 'Lỗi: ' + res.message);
+          }
+        })
+        .withFailureHandler(function(err) {
+          thongBaoToast('error', 'Lỗi hệ thống: ' + ((err && err.message) ? err.message : err));
+        })
+        .nsXoa(maNamHocHienTai(), rowNum);
     });
   }
 
-// Chuyển DD/MM/YYYY (từ Sheet) -> YYYY-MM-DD (để hiện lên Lịch)
-function formatToInputDate(dateStr) {
-  if (!dateStr) return '';
-  if (dateStr.includes('T')) dateStr = dateStr.split('T')[0]; // Xử lý nếu dạng ISO
-  var parts = dateStr.toString().split('/');
-  if (parts.length === 3) {
-    var day = parts[0].padStart(2, '0');
-    var month = parts[1].padStart(2, '0');
-    var year = parts[2];
-    return year + '-' + month + '-' + day;
-  }
-  return dateStr;
-}
-
-// Chuyển YYYY-MM-DD (từ Lịch) -> DD/MM/YYYY (để lưu vào Sheet)
-function formatToSheetDate(dateStr) {
-  if (!dateStr) return '';
-  var parts = dateStr.toString().split('-');
-  if (parts.length === 3) {
-    return parts[2] + '/' + parts[1] + '/' + parts[0];
-  }
-  return dateStr;
-}
-
-/* =====================================================================
-   TAB THỐNG KÊ: Thẻ số liệu tổng quan + Biểu đồ Trình độ + Thâm niên
-   ===================================================================== */
-
-var nsChartInstances = {}; // Lưu instance Chart.js theo canvasId để hủy trước khi vẽ lại
-
-// Tách "8 năm 11 tháng" -> số năm dạng thập phân (8 + 11/12). Trả về null nếu không đọc được.
-function nsParseThamNienNam(str) {
-  if (!str) return null;
-  var mNam = str.match(/(\d+)\s*n[ăa]m/i);
-  var mThang = str.match(/(\d+)\s*th[áa]ng/i);
-  if (!mNam && !mThang) return null;
-  var namVal = mNam ? parseInt(mNam[1], 10) : 0;
-  var thangVal = mThang ? parseInt(mThang[1], 10) : 0;
-  return namVal + thangVal / 12;
-}
-
-// Chuỗi "dd/MM/yyyy" (đã qua formatGiaTriHienThi) -> đối tượng Date. Trả về null nếu không hợp lệ.
-function nsParseNgaySinh(str) {
-  if (!str || str.indexOf('/') === -1) return null;
-  var p = str.split('/');
-  if (p.length !== 3) return null;
-  var d = new Date(parseInt(p[2], 10), parseInt(p[1], 10) - 1, parseInt(p[0], 10));
-  return isNaN(d.getTime()) ? null : d;
-}
-
-// Tính tuổi hiện tại từ ngày sinh (Date)
-function nsTinhTuoi(ngaySinh) {
-  var today = new Date();
-  var tuoi = today.getFullYear() - ngaySinh.getFullYear();
-  var chuaToiSinhNhat = (today.getMonth() < ngaySinh.getMonth()) ||
-    (today.getMonth() === ngaySinh.getMonth() && today.getDate() < ngaySinh.getDate());
-  if (chuaToiSinhNhat) tuoi--;
-  return tuoi;
-}
-
-// Phân loại 1 chuỗi Trình độ (vd "Đại học sư phạm", "TC Tổng hợp Hà Nội", "ĐH BKHN") vào 1 trong 5 nhóm
-function nsPhanLoaiTrinhDo(str) {
-  var s = boDauTiengViet(str);
-  if (!s) return null;
-  if (s.indexOf('dai hoc') !== -1 || /(^|\s)dh(\s|$)/.test(s)) return 'Đại học';
-  if (s.indexOf('cao dang') !== -1 || /(^|\s)cd(\s|$)/.test(s)) return 'Cao đẳng';
-  if (s.indexOf('trung cap') !== -1 || /(^|\s)tc(\s|$)/.test(s)) return 'Trung cấp';
-  if (s.indexOf('thpt') !== -1) return 'THPT';
-  return 'Khác';
-}
-
-function renderThongKeNhanSu() {
-  // An toàn: nếu khối Thống kê chưa có trên DOM thì bỏ qua
-  if (!document.getElementById('tkTongSoNhanSu')) return;
-
-  var idxTrinhDo = globalHeaders.findIndex(function(h) { return boDauTiengViet(h).includes('trinh do'); });
-  var idxThamNien = globalHeaders.findIndex(function(h) { return boDauTiengViet(h).includes('tham nien'); });
-  var idxNgaySinh = globalHeaders.findIndex(function(h) { return boDauTiengViet(h).includes('ngay sinh'); });
-
-  var tongSo = globalDataGV.length;
-  document.getElementById('tkTongSoNhanSu').innerText = tongSo;
-
-  // ----- Thẻ: Tuổi trung bình -----
-  var tongTuoi = 0, demTuoi = 0;
-  if (idxNgaySinh !== -1) {
-    globalDataGV.forEach(function(item) {
-      var raw = item.values[idxNgaySinh];
-      var d = (raw instanceof Date) ? raw : nsParseNgaySinh(formatGiaTriHienThi(raw));
-      if (d) { tongTuoi += nsTinhTuoi(d); demTuoi++; }
-    });
-  }
-  document.getElementById('tkTuoiTrungBinh').innerText = demTuoi > 0 ? (tongTuoi / demTuoi).toFixed(1) : '--';
-
-  // ----- Thẻ: Thâm niên trung bình + nhóm cho biểu đồ cột -----
-  var tongNam = 0, demNam = 0;
-  var nhomThamNien = { '< 1 năm': 0, '1 - 3 năm': 0, '3 - 5 năm': 0, '5 - 10 năm': 0, '≥ 10 năm': 0 };
-  if (idxThamNien !== -1) {
-    globalDataGV.forEach(function(item) {
-      var soNam = nsParseThamNienNam(formatGiaTriHienThi(item.values[idxThamNien]));
-      if (soNam === null) return;
-      tongNam += soNam; demNam++;
-      if (soNam < 1) nhomThamNien['< 1 năm']++;
-      else if (soNam < 3) nhomThamNien['1 - 3 năm']++;
-      else if (soNam < 5) nhomThamNien['3 - 5 năm']++;
-      else if (soNam < 10) nhomThamNien['5 - 10 năm']++;
-      else nhomThamNien['≥ 10 năm']++;
-    });
-  }
-  document.getElementById('tkThamNienTrungBinh').innerText = demNam > 0 ? (tongNam / demNam).toFixed(1) : '--';
-
-  // ----- Biểu đồ tròn: Trình độ -----
-  var nhomTrinhDo = { 'Đại học': 0, 'Cao đẳng': 0, 'Trung cấp': 0, 'THPT': 0, 'Khác': 0 };
-  var danhSachTrinhDo = { 'Đại học': [], 'Cao đẳng': [], 'Trung cấp': [], 'THPT': [], 'Khác': [] };
-  var coDuLieuTrinhDo = false;
-
-  if (idxTrinhDo !== -1) {
-    globalDataGV.forEach(function(item) {
-      var valGoc = formatGiaTriHienThi(item.values[idxTrinhDo]);
-      var nhom = nsPhanLoaiTrinhDo(valGoc);
-      if (nhom) { 
-        nhomTrinhDo[nhom]++; 
-        coDuLieuTrinhDo = true; 
-
-        // Lưu tên và giá trị gốc (thay item.ten bằng thuộc tính chứa Tên thực tế trong project)
-        var tenHienThi = item.ten || item.hoTen || (typeof idxHoTen !== 'undefined' ? item.values[idxHoTen] : 'N/A');
-        danhSachTrinhDo[nhom].push({
-            ten: tenHienThi,
-            valGoc: valGoc
-        });
-      }
-    });
+  function nsFormatToInputDate_(dateStr) {
+    if (!dateStr) return '';
+    if (dateStr.includes('T')) dateStr = dateStr.split('T')[0];
+    var parts = dateStr.toString().split('/');
+    if (parts.length === 3) {
+      return parts[2] + '-' + parts[1].padStart(2, '0') + '-' + parts[0].padStart(2, '0');
+    }
+    return dateStr;
   }
 
-  nsVeBieuDoTron('chartTrinhDo', 'chartTrinhDoEmpty', nhomTrinhDo, coDuLieuTrinhDo, danhSachTrinhDo);
-
-  // ----- Biểu đồ cột: Thâm niên -----
-  nsVeBieuDoCot('chartThamNien', 'chartThamNienEmpty', nhomThamNien, demNam > 0);
-}
-
-function nsVeBieuDoTron(canvasId, emptyElId, dataObj, coDuLieu, detailsObj) {
-  var canvas = document.getElementById(canvasId);
-  var emptyEl = document.getElementById(emptyElId);
-  if (!canvas) return;
-
-  if (nsChartInstances[canvasId]) {
-    nsChartInstances[canvasId].destroy();
-    delete nsChartInstances[canvasId];
+  function nsFormatToSheetDate_(dateStr) {
+    if (!dateStr) return '';
+    var parts = dateStr.toString().split('-');
+    return parts.length === 3 ? (parts[2] + '/' + parts[1] + '/' + parts[0]) : dateStr;
   }
 
-  if (!coDuLieu) {
-    canvas.style.display = 'none';
-    if (emptyEl) emptyEl.style.display = 'block';
-    return;
+  function nsParseThamNienNam_(str) {
+    if (!str) return null;
+    var mNam = str.match(/(\d+)\s*n[ăa]m/i);
+    var mThang = str.match(/(\d+)\s*th[áa]ng/i);
+    if (!mNam && !mThang) return null;
+    return (mNam ? parseInt(mNam[1], 10) : 0) + (mThang ? parseInt(mThang[1], 10) : 0) / 12;
   }
-  canvas.style.display = 'block';
-  if (emptyEl) emptyEl.style.display = 'none';
 
-  var mauSac = { 'Đại học': '#2e7d32', 'Cao đẳng': '#66bb6a', 'Trung cấp': '#ffb74d', 'THPT': '#42a5f5', 'Khác': '#bdbdbd' };
-  var labels = [], data = [], colors = [];
-  Object.keys(dataObj).forEach(function(k) {
+  function nsParseNgaySinh_(str) {
+    if (!str || str.indexOf('/') === -1) return null;
+    var p = str.split('/');
+    if (p.length !== 3) return null;
+    var d = new Date(parseInt(p[2], 10), parseInt(p[1], 10) - 1, parseInt(p[0], 10));
+    return isNaN(d.getTime()) ? null : d;
+  }
+
+  function nsTinhTuoi_(ngaySinh) {
+    var today = new Date();
+    var tuoi = today.getFullYear() - ngaySinh.getFullYear();
+    var chuaToi = (today.getMonth() < ngaySinh.getMonth()) ||
+      (today.getMonth() === ngaySinh.getMonth() && today.getDate() < ngaySinh.getDate());
+    if (chuaToi) tuoi--;
+    return tuoi;
+  }
+
+  function nsPhanLoaiTrinhDo_(str) {
+    var s = boDauTiengViet(str);
+    if (!s) return null;
+    if (s.indexOf('dai hoc') !== -1 || /(^|\s)dh(\s|$)/.test(s)) return 'Đại học';
+    if (s.indexOf('cao dang') !== -1 || /(^|\s)cd(\s|$)/.test(s)) return 'Cao đẳng';
+    if (s.indexOf('trung cap') !== -1 || /(^|\s)tc(\s|$)/.test(s)) return 'Trung cấp';
+    if (s.indexOf('thpt') !== -1) return 'THPT';
+    return 'Khác';
+  }
+
+  function nsRenderThongKe() {
+    if (!document.getElementById('tkTongSoNhanSu')) return;
+
+    var idxTrinhDo = nsHeaders.findIndex(function(h) { return boDauTiengViet(h).includes('trinh do'); });
+    var idxThamNien = nsHeaders.findIndex(function(h) { return boDauTiengViet(h).includes('tham nien'); });
+    var idxNgaySinh = nsHeaders.findIndex(function(h) { return boDauTiengViet(h).includes('ngay sinh'); });
+
+    document.getElementById('tkTongSoNhanSu').innerText = nsDataGV.length;
+
+    var tongTuoi = 0, demTuoi = 0;
+    if (idxNgaySinh !== -1) {
+      nsDataGV.forEach(function(item) {
+        var raw = item.values[idxNgaySinh];
+        var d = (raw instanceof Date) ? raw : nsParseNgaySinh_(nsFormatGiaTri(raw));
+        if (d) { tongTuoi += nsTinhTuoi_(d); demTuoi++; }
+      });
+    }
+    document.getElementById('tkTuoiTrungBinh').innerText = demTuoi > 0 ? (tongTuoi / demTuoi).toFixed(1) : '--';
+
+    var tongNam = 0, demNam = 0;
+    var nhomThamNien = { '< 1 năm': 0, '1 - 3 năm': 0, '3 - 5 năm': 0, '5 - 10 năm': 0, '≥ 10 năm': 0 };
+    if (idxThamNien !== -1) {
+      nsDataGV.forEach(function(item) {
+        var soNam = nsParseThamNienNam_(nsFormatGiaTri(item.values[idxThamNien]));
+        if (soNam === null) return;
+        tongNam += soNam; demNam++;
+        if (soNam < 1) nhomThamNien['< 1 năm']++;
+        else if (soNam < 3) nhomThamNien['1 - 3 năm']++;
+        else if (soNam < 5) nhomThamNien['3 - 5 năm']++;
+        else if (soNam < 10) nhomThamNien['5 - 10 năm']++;
+        else nhomThamNien['≥ 10 năm']++;
+      });
+    }
+    document.getElementById('tkThamNienTrungBinh').innerText = demNam > 0 ? (tongNam / demNam).toFixed(1) : '--';
+
+    var nhomTrinhDo = { 'Đại học': 0, 'Cao đẳng': 0, 'Trung cấp': 0, 'THPT': 0, 'Khác': 0 };
+    var danhSachTrinhDo = { 'Đại học': [], 'Cao đẳng': [], 'Trung cấp': [], 'THPT': [], 'Khác': [] };
+    var coDuLieuTrinhDo = false;
+
+    if (idxTrinhDo !== -1) {
+      nsDataGV.forEach(function(item) {
+        var valGoc = nsFormatGiaTri(item.values[idxTrinhDo]);
+        var nhom = nsPhanLoaiTrinhDo_(valGoc);
+        if (nhom) {
+          nhomTrinhDo[nhom]++;
+          coDuLieuTrinhDo = true;
+          danhSachTrinhDo[nhom].push({ valGoc: valGoc });
+        }
+      });
+    }
+
+    nsVeBieuDoTron_('chartTrinhDo', 'chartTrinhDoEmpty', nhomTrinhDo, coDuLieuTrinhDo, danhSachTrinhDo);
+    nsVeBieuDoCot_('chartThamNien', 'chartThamNienEmpty', nhomThamNien, demNam > 0);
+  }
+
+  function nsResetChart_(canvasId, emptyElId, coDuLieu) {
+    var canvas = document.getElementById(canvasId);
+    var emptyEl = document.getElementById(emptyElId);
+    if (!canvas) return null;
+
+    if (nsChartInstances[canvasId]) {
+      nsChartInstances[canvasId].destroy();
+      delete nsChartInstances[canvasId];
+    }
+
+    if (!coDuLieu) {
+      canvas.style.display = 'none';
+      if (emptyEl) emptyEl.style.display = 'block';
+      return null;
+    }
+    canvas.style.display = 'block';
+    if (emptyEl) emptyEl.style.display = 'none';
+    return canvas;
+  }
+
+  function nsVeBieuDoTron_(canvasId, emptyElId, dataObj, coDuLieu, detailsObj) {
+    var canvas = nsResetChart_(canvasId, emptyElId, coDuLieu);
+    if (!canvas) return;
+
+    var mauSac = { 'Đại học': '#2e7d32', 'Cao đẳng': '#66bb6a', 'Trung cấp': '#ffb74d', 'THPT': '#42a5f5', 'Khác': '#bdbdbd' };
+    var labels = [], data = [], colors = [];
+    Object.keys(dataObj).forEach(function(k) {
       if (dataObj[k] > 0) { labels.push(k); data.push(dataObj[k]); colors.push(mauSac[k] || '#90a4ae'); }
-  });
+    });
 
-  nsChartInstances[canvasId] = new Chart(canvas, {
-    type: 'pie',
-    data: { labels: labels, datasets: [{ data: data, backgroundColor: colors, borderWidth: 2, borderColor: '#fff' }] },
-    options: {
+    nsChartInstances[canvasId] = new Chart(canvas, {
+      type: 'pie',
+      data: { labels: labels, datasets: [{ data: data, backgroundColor: colors, borderWidth: 2, borderColor: '#fff' }] },
+      options: {
         responsive: true,
         maintainAspectRatio: false,
-
-        // Gắn sự kiện click vào lát cắt biểu đồ
         onClick: function(evt, elements) {
           if (elements && elements.length > 0) {
-            var index = elements[0].index;
-            var tenNhom = labels[index];
-            var danhSach = detailsObj ? detailsObj[tenNhom] : [];
-            
-            nsHienThiChiTietNhom(tenNhom, danhSach);
+            var tenNhom = labels[elements[0].index];
+            nsHienThiChiTietNhom_(tenNhom, detailsObj ? detailsObj[tenNhom] : []);
           }
         },
-
         plugins: {
-            legend: { position: 'bottom', labels: { font: { size: 12 }, padding: 10 } },
-            tooltip: {
-              callbacks: {
-                label: function(ctx) {
-                  var tong = ctx.dataset.data.reduce(function(a, b) { return a + b; }, 0);
-                  var pct = tong > 0 ? ((ctx.parsed / tong) * 100).toFixed(1) : 0;
-                  return ctx.label + ': ' + ctx.parsed + ' người (' + pct + '%)';
-                }
+          legend: { position: 'bottom', labels: { font: { size: 12 }, padding: 10 } },
+          tooltip: {
+            callbacks: {
+              label: function(ctx) {
+                var tong = ctx.dataset.data.reduce(function(a, b) { return a + b; }, 0);
+                var pct = tong > 0 ? ((ctx.parsed / tong) * 100).toFixed(1) : 0;
+                return ctx.label + ': ' + ctx.parsed + ' người (' + pct + '%)';
               }
             }
+          }
         }
-    }
-  });
-}
-
-function nsVeBieuDoCot(canvasId, emptyElId, dataObj, coDuLieu) {
-  var canvas = document.getElementById(canvasId);
-  var emptyEl = document.getElementById(emptyElId);
-  if (!canvas) return;
-
-  if (nsChartInstances[canvasId]) {
-    nsChartInstances[canvasId].destroy();
-    delete nsChartInstances[canvasId];
-  }
-
-  if (!coDuLieu) {
-    canvas.style.display = 'none';
-    if (emptyEl) emptyEl.style.display = 'block';
-    return;
-  }
-  canvas.style.display = 'block';
-  if (emptyEl) emptyEl.style.display = 'none';
-
-  var labels = Object.keys(dataObj);
-  var data = labels.map(function(k) { return dataObj[k]; });
-
-  nsChartInstances[canvasId] = new Chart(canvas, {
-    type: 'bar',
-    data: { labels: labels, datasets: [{ label: 'Số người', data: data, backgroundColor: '#2e7d32', borderRadius: 6, maxBarThickness: 46 }] },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: { legend: { display: false } },
-      scales: { y: { beginAtZero: true, ticks: { stepSize: 1, precision: 0 } } }
-    }
-  });
-}
-
-function nsHienThiChiTietNhom(tenNhom, danhSach) {
-    if (!danhSach || danhSach.length === 0) {
-        alert('Không có dữ liệu chi tiết cho nhóm: ' + tenNhom);
-        return;
-    }
-
-    var noiDung = 'NHÓM "' + tenNhom.toUpperCase() + '" (' + danhSach.length + ' người):\n\n';
-    danhSach.forEach(function(item, idx) {
-        noiDung += (idx + 1) + '. ' + (item.valGoc || 'N/A') + '\n';
+      }
     });
+  }
 
-    thongBaoDep('info', noiDung);
-}
+  function nsVeBieuDoCot_(canvasId, emptyElId, dataObj, coDuLieu) {
+    var canvas = nsResetChart_(canvasId, emptyElId, coDuLieu);
+    if (!canvas) return;
 
+    var labels = Object.keys(dataObj);
+    var data = labels.map(function(k) { return dataObj[k]; });
+
+    nsChartInstances[canvasId] = new Chart(canvas, {
+      type: 'bar',
+      data: { labels: labels, datasets: [{ label: 'Số người', data: data, backgroundColor: '#2e7d32', borderRadius: 6, maxBarThickness: 46 }] },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, ticks: { stepSize: 1, precision: 0 } } }
+      }
+    });
+  }
+
+  function nsHienThiChiTietNhom_(tenNhom, danhSach) {
+    if (!danhSach || danhSach.length === 0) {
+      thongBaoToast('info', 'Không có dữ liệu chi tiết cho nhóm: ' + tenNhom);
+      return;
+    }
+    var noiDung = 'NHÓM "' + tenNhom.toUpperCase() + '" (' + danhSach.length + ' người):\n\n' +
+      danhSach.map(function(item, idx) { return (idx + 1) + '. ' + (item.valGoc || 'N/A'); }).join('\n');
+    thongBaoToast('info', noiDung);
+  }
 </script>
