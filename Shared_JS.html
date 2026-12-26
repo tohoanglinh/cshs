@@ -5,7 +5,13 @@
 
   function maNamHocHienTai() {
     var el = document.getElementById('globalSelectNamHoc');
-    return el ? el.value : '2627';
+    if (!el || !el.value) throw new Error('Chưa cấu hình năm học.');
+    return el.value;
+  }
+
+  function schoolDate() {
+    var option = document.getElementById('globalSelectNamHoc').selectedOptions[0];
+    return option ? new Date(option.dataset.date + 'T12:00:00') : new Date();
   }
 
   function boDauTiengViet(str) {

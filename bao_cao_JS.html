@@ -3,18 +3,6 @@
   var bcCurrentPage = 1;
   var BC_PAGE_SIZE = 10;
 
-  (function bcKhoiTaoMacDinh() {
-    var today = new Date();
-    var firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
-    var strToday = formatDateYMD(today);
-    var strFirstDay = formatDateYMD(firstDay);
-
-    document.getElementById('ngay').value = strToday;
-    document.getElementById('filterTuNgay').value = strFirstDay;
-    document.getElementById('filterDenNgay').value = strToday;
-    document.getElementById('tkTuNgay').value = strFirstDay;
-    document.getElementById('tkDenNgay').value = strToday;
-  })();
 
   function bcKhoiTao() {
     bcTaiDanhSachLop();

@@ -42,6 +42,7 @@ function kpiMapLopTheoTen(maNamHoc) {
 /** Xuất xlsx mẫu cá nhân cho một nhân viên trong một kỳ. */
 function kpiXuatMauNhanVien(maNV, kyDanhGia, maNamHoc) {
   try {
+    requirePeriod_(maNamHoc, kyDanhGia);
     kpiDonFileTam();
     var nv = kpiDocNhanVienDayDu(maNamHoc, maNV);
     if (!nv) return { success: false, skip: true, message: "không có trong DSGV" };
@@ -114,6 +115,7 @@ function kpiXuatMauNhanVien(maNV, kyDanhGia, maNamHoc) {
 /** Xuất sheet KPI_TH_NV của Nhân viên lọc theo khối trong kỳ. */
 function kpiXuatKhoiNhanVien(khoi, kyDanhGia, maNamHoc) {
   try {
+    requirePeriod_(maNamHoc, kyDanhGia);
     kpiDonFileTam();
     var srcSheet = kpiLaySheet(maNamHoc, KPI_TONGHOP["Nhân viên"]);
     var mapLop = kpiMapLopTheoTen(maNamHoc);
@@ -163,6 +165,7 @@ function kpiXuatKhoiNhanVien(khoi, kyDanhGia, maNamHoc) {
 /** Xuất bảng tổng hợp KPI_Final cho cả 3 chức vụ theo kỳ. */
 function kpiXuatBangTongHop(kyDanhGia, maNamHoc) {
   try {
+    requirePeriod_(maNamHoc, kyDanhGia);
     kpiDonFileTam();
     var mauSheet = moFileNamHoc(maNamHoc).getSheetByName(KPI_FINAL.ten);
     if (!mauSheet) return { success: false, message: "Thiếu tab '" + KPI_FINAL.ten + "' trong file năm học" };

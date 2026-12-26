@@ -59,6 +59,7 @@ function ttLayNgayNghi(maNamHoc) {
 /** Thêm ngày nghỉ trong khoảng [tuNgayStr, denNgayStr] và xóa lịch đã xếp vào các ngày đó. */
 function ttThemNgayNghi(tuNgayStr, denNgayStr, lyDo, maNamHoc) {
   return cshsWithWriteLock_(function() { try {
+    requireDate_(maNamHoc, tuNgayStr, denNgayStr);
     if (!parseNgayYYYYMMDD(tuNgayStr) || !parseNgayYYYYMMDD(denNgayStr) || tuNgayStr > denNgayStr) {
       return { success: false, message: "Khoảng ngày nghỉ không hợp lệ." };
     }
@@ -93,7 +94,7 @@ function ttThemNgayNghi(tuNgayStr, denNgayStr, lyDo, maNamHoc) {
     }
 
     var rows = ngayMoi.map(function(k) {
-      return [new Date(), parseNgayYYYYMMDD(k), lyDo || ""];
+      return [new Date(), sheetDate_(k, ss), lyDo || ""];
     });
     sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, 3).setValues(rows);
 
@@ -127,6 +128,7 @@ function ttThemNgayNghi(tuNgayStr, denNgayStr, lyDo, maNamHoc) {
 /** Xóa 1 ngày nghỉ theo chuỗi "yyyy-MM-dd". */
 function ttXoaNgayNghi(ngayStr, maNamHoc) {
   return cshsWithWriteLock_(function() { try {
+    requireDate_(maNamHoc, ngayStr);
     if (!parseNgayYYYYMMDD(ngayStr)) return { success: false, message: "Ngày nghỉ không hợp lệ." };
     var ss = moFileNamHoc(maNamHoc);
     var sheet = ss.getSheetByName(TT_TEN_SHEET_NGAY_NGHI);
@@ -174,6 +176,7 @@ function ttLayDSGV(maNamHoc) {
 
 /** Lấy danh sách trông trưa của 1 tháng ("yyyy-MM"), gom nhóm theo từng ngày có người. */
 function ttLayTheoThang(thangStr, maNamHoc) {
+  requireMonth_(maNamHoc, thangStr);
   try {
     var ss = moFileNamHoc(maNamHoc);
     var sheet = ss.getSheetByName("TrongTrua");
@@ -212,6 +215,7 @@ function ttLayTheoThang(thangStr, maNamHoc) {
 
 /** Lấy danh sách phẳng trông trưa trong khoảng [tuNgayStr, denNgayStr]. */
 function ttLayTheoKhoangNgay(tuNgayStr, denNgayStr, maNamHoc) {
+  requireDate_(maNamHoc, tuNgayStr, denNgayStr);
   try {
     var ss = moFileNamHoc(maNamHoc);
     var sheet = ss.getSheetByName("TrongTrua");
@@ -241,11 +245,16 @@ function ttLayTheoKhoangNgay(tuNgayStr, denNgayStr, maNamHoc) {
 /** Lưu (ghi đè) danh sách trông trưa cho khoảng [tuNgayStr, denNgayStr], bỏ qua ngày nghỉ. */
 function ttLuuTheoKhoangNgay(tuNgayStr, denNgayStr, maNamHoc, danhSach) {
   return cshsWithWriteLock_(function() { try {
+    requireDate_(maNamHoc, tuNgayStr, denNgayStr);
     if (!parseNgayYYYYMMDD(tuNgayStr) || !parseNgayYYYYMMDD(denNgayStr) || tuNgayStr > denNgayStr) {
       return { success: false, message: "Khoảng ngày trông trưa không hợp lệ." };
     }
     if (!Array.isArray(danhSach)) return { success: false, message: "Danh sách trông trưa không hợp lệ." };
     var ss = moFileNamHoc(maNamHoc);
+    danhSach.forEach(function(item) {
+      requireDate_(maNamHoc, item.ngay);
+      if (item.ngay < tuNgayStr || item.ngay > denNgayStr) throw new Error("Ngày ngoài khoảng đã chọn.");
+    });
     var sheet = ttLayHoacTaoSheetTrongTrua_(ss);
 
     var lastRow = sheet.getLastRow();
@@ -264,7 +273,7 @@ function ttLuuTheoKhoangNgay(tuNgayStr, denNgayStr, maNamHoc, danhSach) {
         return item && item.hoTen && item.ngay && !Object.prototype.hasOwnProperty.call(mapNghi, item.ngay);
       })
       .map(function(item) {
-        var ngayObj = parseNgayYYYYMMDD(item.ngay) || item.ngay;
+        var ngayObj = sheetDate_(item.ngay, ss);
         return [new Date(), ngayObj, item.hoTen, item.boPhan || "", item.lop || ""];
       });
 
@@ -280,6 +289,7 @@ function ttLuuTheoKhoangNgay(tuNgayStr, denNgayStr, maNamHoc, danhSach) {
 
 /** Xuất Excel bảng chấm công trông trưa cả tháng (kèm 2 sheet PCN từ file nguồn). */
 function ttXuatExcel(thangStr, maNamHoc) {
+  requireMonth_(maNamHoc, thangStr);
   return cshsWithWriteLock_(function() {
   var ss = moFileNamHoc(maNamHoc);
   var sheet = ss.getSheetByName("TrongTrua");
@@ -304,8 +314,8 @@ function ttXuatExcel(thangStr, maNamHoc) {
   if (sheet && sheet.getLastRow() >= 2) {
     var data = sheet.getRange(2, 1, sheet.getLastRow() - 1, 5).getValues();
     data.forEach(function(row) {
-      var dateObj = (row[1] instanceof Date) ? row[1] : new Date(row[1]);
-      if (isNaN(dateObj.getTime())) return;
+      var dateObj = parseNgayYYYYMMDD(layNgayDangYYYYMMDD(row[1], ss));
+      if (!dateObj || isNaN(dateObj.getTime())) return;
       if (dateObj.getFullYear() !== nam || (dateObj.getMonth() + 1) !== thang) return;
 
       var hoTen = (row[2] || "").toString().trim();
@@ -443,7 +453,7 @@ function ttXuatExcel(thangStr, maNamHoc) {
     downloadUrl: exportUrl,
     tempSheetName: tempSheetName,
     fileName: baseFileName + ".xlsx",
-    maNamHoc: maNamHoc || MA_NAM_HOC_MAC_DINH
+    maNamHoc: maNamHoc
   };
   });
 }

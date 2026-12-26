@@ -83,9 +83,11 @@ lần lượt:
 | `CSHS_2627`| ID file Google Sheet năm 2026-2027 |
 | `CSHS_2728`| ID file Google Sheet năm 2027-2028 |
 
-Không cần sửa gì trong code khi thêm năm học mới — chỉ cần thêm 1 dòng
-Script Property mới với key `CSHS_<mã năm học 4 số>`, và thêm 1 `<option>`
-tương ứng trong dropdown ở `Index.html`.
+Thêm Script Property `CSHS_2627` cho năm học 2026–2027 hoặc dùng mã tương ứng
+cho hai năm liên tiếp. Tải lại ứng dụng để cập nhật danh sách. Năm học bắt đầu
+ngày 01/09 và kết thúc ngày 31/08. Ứng dụng ưu tiên năm hiện tại theo giờ Việt Nam,
+sau đó là năm tiếp theo hoặc năm gần nhất trong quá khứ. Khi đổi năm, dữ liệu
+chưa lưu sẽ bị xóa sau khi xác nhận.
 
 ## 4. Quyền truy cập
 

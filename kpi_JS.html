@@ -45,7 +45,7 @@
 
     var ky = document.getElementById('kpiKy');
     ky.innerHTML = r.kyList.map(function(k) { return '<option>' + escapeHtml(k) + '</option>'; }).join('');
-    var d = new Date();
+    var d = schoolDate();
     var hienTai = 'Tháng ' + (d.getMonth() + 1) + '/' + d.getFullYear();
     if (r.kyList.indexOf(hienTai) >= 0) ky.value = hienTai;
     kpiKyChon = ky.value;

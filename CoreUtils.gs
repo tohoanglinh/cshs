@@ -7,7 +7,43 @@
    - Quản lý sheet tạm & xuất file XLSX
    ========================================================================== */
 
-var MA_NAM_HOC_MAC_DINH = "2627";
+function validYear_(code) {
+  return typeof code === "string" && /^\d{4}$/.test(code) &&
+    Number(code.slice(2)) === Number(code.slice(0, 2)) + 1;
+}
+
+function schoolYears_() {
+  var props = PropertiesService.getScriptProperties().getProperties();
+  var today = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+  var years = Object.keys(props).filter(function(key) {
+    return key.startsWith("CSHS_") && validYear_(key.slice(5)) && props[key].trim();
+  }).sort().map(function(key) {
+    var year = namHocKhoangNam(key.slice(5));
+    year.start = year.namBatDau + "-09-01";
+    year.end = year.namKetThuc + "-08-31";
+    year.date = today < year.start ? year.start : today > year.end ? year.end : today;
+    return year;
+  });
+  var selected = years.find(function(y) { return today <= y.end; }) || years[years.length - 1];
+  if (selected) selected.selected = true;
+  return years;
+}
+
+function requireDate_(code, date, end) {
+  var y = namHocKhoangNam(code);
+  if (end === undefined && arguments.length === 2) end = date;
+  if (!parseNgayYYYYMMDD(date) || !parseNgayYYYYMMDD(end) || date > end ||
+      date < y.namBatDau + "-09-01" || end > y.namKetThuc + "-08-31")
+    throw new Error("Ngày không hợp lệ hoặc nằm ngoài năm học đã chọn.");
+}
+
+function sheetDate_(iso, ss) {
+  return Utilities.parseDate(iso + " 12:00", ss.getSpreadsheetTimeZone(), "yyyy-MM-dd HH:mm");
+}
+
+function requireMonth_(code, month) {
+  requireDate_(code, month + "-01");
+}
 
 /** Chạy một thao tác ghi trong script lock để tránh ghi đè khi có nhiều người dùng. */
 function cshsWithWriteLock_(work) {
@@ -34,7 +70,8 @@ function cshsFailure_(message, extra) {
 
 /** Mở file Google Sheet của năm học tương ứng từ Script Properties. */
 function moFileNamHoc(maNamHoc) {
-  var ma = (maNamHoc || MA_NAM_HOC_MAC_DINH).toString().trim();
+  var ma = maNamHoc;
+  if (!validYear_(ma)) throw new Error("Mã năm học không hợp lệ.");
   var fileId = PropertiesService.getScriptProperties().getProperty("CSHS_" + ma);
 
   if (!fileId) {
@@ -54,7 +91,7 @@ function laySheetNamHoc(maNamHoc, tenTab) {
   if (!sheet) {
     throw new Error(
       "Không tìm thấy tab '" + tenTab + "' trong file năm học mã '" +
-      (maNamHoc || MA_NAM_HOC_MAC_DINH) + "'. Kiểm tra lại tên tab (phân biệt hoa/thường)."
+      maNamHoc + "'. Kiểm tra lại tên tab (phân biệt hoa/thường)."
     );
   }
   return sheet;
@@ -62,7 +99,8 @@ function laySheetNamHoc(maNamHoc, tenTab) {
 
 /** Tách mã năm học 4 số (vd "2627") thành năm bắt đầu và năm kết thúc. */
 function namHocKhoangNam(maNamHoc) {
-  var ma = (maNamHoc || MA_NAM_HOC_MAC_DINH).toString().trim();
+  var ma = maNamHoc;
+  if (!validYear_(ma)) throw new Error("Mã năm học không hợp lệ.");
   return {
     ma: ma,
     namBatDau: 2000 + parseInt(ma.substring(0, 2), 10),
@@ -103,10 +141,10 @@ function layNgayDangYYYYMMDD(giaTri, ss) {
 
 /** Chuyển chuỗi "yyyy-MM-dd" thành Date tại 12:00 trưa để tránh lệch múi giờ. */
 function parseNgayYYYYMMDD(ngayStr) {
-  if (!ngayStr) return null;
-  var p = ngayStr.toString().trim().split("-");
-  if (p.length !== 3) return null;
-  return new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10), 12, 0, 0);
+  if (typeof ngayStr !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(ngayStr)) return null;
+  var p = ngayStr.split("-").map(Number);
+  var d = new Date(p[0], p[1] - 1, p[2], 12);
+  return d.getFullYear() === p[0] && d.getMonth() + 1 === p[1] && d.getDate() === p[2] ? d : null;
 }
 
 /** Tìm chỉ số cột đầu tiên chứa một trong các từ khóa (0-based). */

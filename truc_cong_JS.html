@@ -2,23 +2,7 @@
   var tcDSGV = [];
   var tcDuLieuGoc = [];
 
-  function tcDatTuanMacDinh_() {
-    var el = document.getElementById('tcTuNgay');
-    if (!el || el.value) return;
-    var today = new Date();
-    var dayOfWeek = today.getDay();
-    var distanceToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-    var monday = new Date(today);
-    monday.setDate(today.getDate() + distanceToMonday);
-    el.value = formatDateYMD(monday);
-  }
-
-  (function tcKhoiTaoMacDinh() {
-    tcDatTuanMacDinh_();
-  })();
-
   function tcKhoiTao() {
-    tcDatTuanMacDinh_();
     tcTaiDuLieu();
   }
 
@@ -46,7 +30,7 @@
     var tuNgayVal = document.getElementById('tcTuNgay').value;
     if (!tuNgayVal) return;
 
-    var monday = new Date(tuNgayVal);
+    var monday = new Date(tuNgayVal + 'T12:00:00');
     var tbody = document.getElementById('tcTableBody');
     tbody.innerHTML = '';
 
@@ -64,7 +48,9 @@
       var ngayFullStr = formatDateYMD(currentDate);
       var thuStr = tenThu[currentDate.getDay()];
 
-      if (i === 4) {
+      var end = document.getElementById('tcTuNgay').max;
+      if (ngayFullStr > end) break;
+      if (i === 4 || ngayFullStr === end || currentDate.getDay() === 5) {
         document.getElementById('tcDenNgayText').innerText = ngayStr + '/' + currentDate.getFullYear();
       }
 
@@ -98,6 +84,7 @@
       setInitVal('.cong1_p2', dataNgay.c1_p2);
       setInitVal('.cong2_p1', dataNgay.c2_p1);
       setInitVal('.cong2_p2', dataNgay.c2_p2);
+      if (currentDate.getDay() === 5) break;
     }
 
     tcGanSuKienKiemTra_();

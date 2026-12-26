@@ -50,19 +50,6 @@
     return { hopLe: true };
   }
 
-  (function ttKhoiTaoMacDinh() {
-    var today = new Date();
-    var thangStr = formatMonthYM(today);
-    var ngayStr = formatDateYMD(today);
-    ['ttTkThang', 'ttThang'].forEach(function(id) {
-      var el = document.getElementById(id);
-      if (el) el.value = thangStr;
-    });
-    ['ttTuNgay', 'ttDenNgay', 'ttNghiTu', 'ttNghiDen'].forEach(function(id) {
-      var el = document.getElementById(id);
-      if (el) el.value = ngayStr;
-    });
-  })();
 
   function ttKhoiTao() {
     google.script.run

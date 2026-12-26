@@ -26,9 +26,11 @@
       <div style="margin-top: 15px;">
         <label for="globalSelectNamHoc"><b>Năm học làm việc: </b></label>
         <select id="globalSelectNamHoc" style="padding: 6px 12px; border-radius: 20px; border: 1px solid #2e7d32; font-weight: bold; color: #2e7d32;">
-          <option value="2627" selected>2026 - 2027</option>
-          <option value="2728">2027 - 2028</option>
+          <? var years = schoolYears_(); years.forEach(function(y) { ?>
+            <option value="<?= y.ma ?>" data-start="<?= y.start ?>" data-end="<?= y.end ?>" data-date="<?= y.date ?>" <? if (y.selected) { ?>selected<? } ?>><?= y.namBatDau ?> – <?= y.namKetThuc ?></option>
+          <? }); ?>
         </select>
+        <? if (!years.length) { ?><p>Chưa cấu hình năm học trong Script Properties.</p><? } ?>
       </div>
 
       <p style="margin-top: 15px; color: #555;">Chọn chức năng làm việc</p>

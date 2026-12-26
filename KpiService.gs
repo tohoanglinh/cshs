@@ -20,10 +20,11 @@ var KPI_TZ = Session.getScriptTimeZone();
 
 /** Tạo tab KPI_Logs và 3 tab tổng hợp nếu chưa có (chạy 1 lần cho mỗi năm học). */
 function kpiSetupSheets(maNamHoc) {
+  if (maNamHoc === undefined) maNamHoc = schoolYears_().find(function(y) { return y.selected; }).ma;
   var ss = moFileNamHoc(maNamHoc);
   kpiTaoSheet(ss, KPI_TEN_SHEET.LOG, KPI_COT_LOG);
   Object.keys(KPI_TONGHOP).forEach(function(cv) { kpiTaoTongHop(ss, cv); });
-  return "Đã kiểm tra/tạo sheet KPI cho năm học " + (maNamHoc || MA_NAM_HOC_MAC_DINH);
+  return "Đã kiểm tra/tạo sheet KPI cho năm học " + maNamHoc;
 }
 
 function kpiTaoSheet(ss, ten, cot) {
@@ -131,6 +132,10 @@ function kpiDocNhanVienDayDu(maNamHoc, maNV) {
   return null;
 }
 
+function requirePeriod_(year, period) {
+  if (!kpiDanhSachKy(year).includes(period)) throw new Error("Kỳ ngoài năm học đã chọn.");
+}
+
 function kpiDanhSachKy(maNamHoc) {
   return namHocDanhSachThang(maNamHoc).map(function(m) {
     return "Tháng " + m.thang + "/" + m.nam;
@@ -159,6 +164,7 @@ function kpiKhoiTaoDuLieu(maNamHoc) {
 /** Đọc lại các dòng lỗi/thưởng đã lưu của 1 nhân viên trong 1 kỳ. */
 function kpiLayTheoKy(maNV, kyDanhGia, maNamHoc) {
   try {
+    requirePeriod_(maNamHoc, kyDanhGia);
     var sh = kpiLaySheet(maNamHoc, KPI_TEN_SHEET.LOG);
     var items = [];
     var last = sh.getLastRow();
@@ -289,6 +295,7 @@ function kpiThongKe(tuKy, denKy, maNamHoc) {
 /** Tính lại toàn bộ điểm của 1 kỳ từ KPI_Logs theo cấu hình hiện tại. */
 function kpiTinhLai(ky, maNamHoc) {
   try {
+    requirePeriod_(maNamHoc, ky);
     var logSh = kpiLaySheet(maNamHoc, KPI_TEN_SHEET.LOG);
     var last = logSh.getLastRow();
     var logs = last > 1 ? logSh.getRange(2, 1, last - 1, KPI_COT_LOG.length).getValues() : [];
@@ -329,6 +336,7 @@ function kpiTinhLai(ky, maNamHoc) {
 function kpiLuuDuLieu(p) {
   var lock = LockService.getScriptLock();
   try {
+    requirePeriod_(p.maNamHoc, p.kyDanhGia);
     lock.waitLock(15000);
 
     var cfg = (KPI_CONFIG[p.chucVu] || {}).nhomKPI || [];

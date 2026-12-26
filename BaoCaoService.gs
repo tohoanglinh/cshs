@@ -5,16 +5,8 @@
    ========================================================================== */
 
 function bcTaoKhoangNgayLoc_(filter) {
-  var tuNgay = null, denNgay = null;
-  if (filter && filter.tuNgay) {
-    var p1 = filter.tuNgay.split("-");
-    tuNgay = new Date(p1[0], p1[1] - 1, p1[2], 0, 0, 0);
-  }
-  if (filter && filter.denNgay) {
-    var p2 = filter.denNgay.split("-");
-    denNgay = new Date(p2[0], p2[1] - 1, p2[2], 23, 59, 59);
-  }
-  return { tuNgay: tuNgay, denNgay: denNgay };
+  requireDate_(filter.maNamHoc, filter.tuNgay, filter.denNgay);
+  return { tuNgay: parseNgayYYYYMMDD(filter.tuNgay), denNgay: parseNgayYYYYMMDD(filter.denNgay) };
 }
 
 /** Lưu báo cáo CSHS mới (10 cột) vào tab BaoCao. */
@@ -23,6 +15,7 @@ function bcLuuBaoCao(data) {
     if (!data || !data.maNamHoc || !data.lop || !data.ngay) {
       return cshsFailure_("Thiếu năm học, ngày hoặc lớp.");
     }
+    requireDate_(data.maNamHoc, data.ngay);
     var ngayKiemTra = parseNgayYYYYMMDD(data.ngay);
     if (!ngayKiemTra || isNaN(ngayKiemTra.getTime())) {
       return cshsFailure_("Ngày báo cáo không hợp lệ.");
@@ -80,6 +73,7 @@ function bcLayDanhSach(filter) {
     var data = sheet.getDataRange().getValues();
     if (data.length <= 1) return [];
 
+    var ss = sheet.getParent();
     var khoang = bcTaoKhoangNgayLoc_(filter);
     var lopFilter = filter.lop ? filter.lop.toString().trim() : "";
     var result = [];
@@ -93,8 +87,8 @@ function bcLayDanhSach(filter) {
       var row = data[i];
       if (!row[1]) continue;
 
-      var rawDate = new Date(row[1]);
-      var ngayBC = new Date(rawDate.getFullYear(), rawDate.getMonth(), rawDate.getDate(), 12, 0, 0);
+      var ngayBC = parseNgayYYYYMMDD(layNgayDangYYYYMMDD(row[1], ss));
+      if (!ngayBC) continue;
       var matchTu = !khoang.tuNgay || ngayBC >= khoang.tuNgay;
       var matchDen = !khoang.denNgay || ngayBC <= khoang.denNgay;
 
@@ -149,13 +143,14 @@ function bcLayThongKe(filter) {
       if (l && l !== "Tất cả lớp") lopCount[l] = 0;
     });
 
+    var ss = sheet.getParent();
     var khoang = bcTaoKhoangNgayLoc_(filter);
     for (var i = 1; i < data.length; i++) {
       var row = data[i];
       if (!row[1]) continue;
 
-      var rawDate = new Date(row[1]);
-      var ngayBC = new Date(rawDate.getFullYear(), rawDate.getMonth(), rawDate.getDate(), 12, 0, 0);
+      var ngayBC = parseNgayYYYYMMDD(layNgayDangYYYYMMDD(row[1], ss));
+      if (!ngayBC) continue;
       if ((khoang.tuNgay && ngayBC < khoang.tuNgay) || (khoang.denNgay && ngayBC > khoang.denNgay)) continue;
 
       var lop = row[2] ? row[2].toString().trim() : "";
@@ -215,6 +210,7 @@ function bcXoaMot(rowIndex, maNamHoc) {
 /** Xóa hàng loạt báo cáo khớp bộ lọc hiện tại. */
 function bcXoaTheoBoLoc(filter) {
   return cshsWithWriteLock_(function() { try {
+    bcTaoKhoangNgayLoc_(filter);
     var sheet = laySheetNamHoc(filter.maNamHoc, "BaoCao");
     var list = bcLayDanhSach(filter);
     if (list.length === 0) return cshsFailure_("Không có báo cáo nào để xóa.");
@@ -253,6 +249,7 @@ function bcLayDanhMucLoi(maNamHoc) {
 /** Xuất báo cáo CSHS ra sheet tạm rồi trả về link tải Excel/PDF. */
 function bcXuatFile(filter, dinhDang) {
   return cshsWithWriteLock_(function() {
+  bcTaoKhoangNgayLoc_(filter);
   var ss = moFileNamHoc(filter.maNamHoc);
   var sheet = ss.getSheetByName("BaoCao");
   var dataFull = sheet.getDataRange().getValues();
@@ -262,8 +259,8 @@ function bcXuatFile(filter, dinhDang) {
 
   var lopTen = (filter && filter.lop) ? filter.lop : "Tất cả lớp";
   var tz = Session.getScriptTimeZone();
-  var tuNgayStr = filter.tuNgay ? Utilities.formatDate(new Date(filter.tuNgay), tz, "d.M.yyyy") : "";
-  var denNgayStr = filter.denNgay ? Utilities.formatDate(new Date(filter.denNgay), tz, "d.M.yyyy") : "";
+  var tuNgayStr = filter.tuNgay ? Utilities.formatDate(parseNgayYYYYMMDD(filter.tuNgay), tz, "d.M.yyyy") : "";
+  var denNgayStr = filter.denNgay ? Utilities.formatDate(parseNgayYYYYMMDD(filter.denNgay), tz, "d.M.yyyy") : "";
 
   var rangeDateStr = "";
   if (tuNgayStr && denNgayStr) rangeDateStr = "_" + tuNgayStr + "-" + denNgayStr;
@@ -280,8 +277,8 @@ function bcXuatFile(filter, dinhDang) {
     .setHorizontalAlignment("center")
     .setVerticalAlignment("middle");
 
-  var tuNgayTxt = filter.tuNgay ? Utilities.formatDate(new Date(filter.tuNgay), tz, "dd/MM/yyyy") : "...";
-  var denNgayTxt = filter.denNgay ? Utilities.formatDate(new Date(filter.denNgay), tz, "dd/MM/yyyy") : "...";
+  var tuNgayTxt = filter.tuNgay ? Utilities.formatDate(parseNgayYYYYMMDD(filter.tuNgay), tz, "dd/MM/yyyy") : "...";
+  var denNgayTxt = filter.denNgay ? Utilities.formatDate(parseNgayYYYYMMDD(filter.denNgay), tz, "dd/MM/yyyy") : "...";
 
   tempSheet.getRange("C2").setValue("Tổ trưởng: Nguyễn Thị Xuân Đào").setFontWeight("bold");
   tempSheet.getRange("D2").setValue("Từ ngày:").setHorizontalAlignment("right");
@@ -302,7 +299,7 @@ function bcXuatFile(filter, dinhDang) {
     if (dataFull[rIndex]) {
       var rowContent = dataFull[rIndex].slice(1, 10);
       if (rowContent[0] instanceof Date) {
-        rowContent[0] = Utilities.formatDate(rowContent[0], tz, "dd/MM/yyyy");
+        rowContent[0] = Utilities.formatDate(rowContent[0], ss.getSpreadsheetTimeZone(), "dd/MM/yyyy");
       }
       tempSheet.appendRow(rowContent);
     }
@@ -342,7 +339,7 @@ function bcXuatFile(filter, dinhDang) {
     downloadUrl: exportUrl,
     tempSheetName: tempSheetName,
     fileName: baseFileName + (dinhDang === "pdf" ? ".pdf" : ".xlsx"),
-    maNamHoc: filter.maNamHoc || MA_NAM_HOC_MAC_DINH
+    maNamHoc: filter.maNamHoc
   };
   });
 }

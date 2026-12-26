@@ -22,8 +22,7 @@ function tcLayDuLieu(tuNgayStr, maNamHoc) {
     if (sheetTruc && sheetTruc.getLastRow() >= 2) {
       var data = sheetTruc.getRange(2, 1, sheetTruc.getLastRow() - 1, 6).getValues();
       lichTruc = data.map(function(row) {
-        var d = new Date(row[1]);
-        var ngayFormatted = isNaN(d.getTime()) ? "" : Utilities.formatDate(d, ss.getSpreadsheetTimeZone(), "yyyy-MM-dd");
+        var ngayFormatted = layNgayDangYYYYMMDD(row[1], ss);
         return {
           thu: row[0],
           ngay: ngayFormatted,
@@ -46,6 +45,7 @@ function tcLuuLich(data, maNamHoc) {
   return cshsWithWriteLock_(function() { try {
     if (!Array.isArray(data) || data.length === 0) return { success: false, message: "Lịch trực không có dữ liệu." };
     data.forEach(function(row) {
+      requireDate_(maNamHoc, row.ngay);
       if (!row || !/^\d{4}-\d{2}-\d{2}$/.test(String(row.ngay || ""))) {
         throw new Error("Ngày trực không hợp lệ.");
       }
@@ -60,12 +60,12 @@ function tcLuuLich(data, maNamHoc) {
     }
 
     var existingData = sheet.getLastRow() > 1 ? sheet.getRange(2, 1, sheet.getLastRow() - 1, 6).getValues() : [];
-    var tz = Session.getScriptTimeZone();
+
 
     data.forEach(function(row) {
       var foundIndex = -1;
       for (var i = 0; i < existingData.length; i++) {
-        var sheetNgay = Utilities.formatDate(new Date(existingData[i][1]), tz, "yyyy-MM-dd");
+        var sheetNgay = layNgayDangYYYYMMDD(existingData[i][1], ss);
         if (sheetNgay === row.ngay) {
           foundIndex = i + 2;
           break;

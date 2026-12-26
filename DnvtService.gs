@@ -181,6 +181,7 @@ function dvTinhDaChi_(maNamHoc, namChon, thangChon) {
     if (!m) return;
     var thangSheet = parseInt(m[1], 10);
     var namSheet = dvNamDayDu_(maNamHoc, m[2]);
+    if (namSheet * 12 + thangSheet < namHocKhoangNam(maNamHoc).namBatDau * 12 + 9) return;
     if (namSheet * 12 + thangSheet > mocChon) return;
 
     try {
@@ -363,6 +364,7 @@ function dvLuuDeNghi(data) {
       return { success: false, message: "Vui lòng thêm ít nhất 1 mặt hàng trước khi lưu!" };
     }
 
+    requireMonth_(data.maNamHoc, data.thangSuDung);
     var parts = data.thangSuDung.split("-");
     var nam = parseInt(parts[0], 10);
     var thang = parseInt(parts[1], 10);
@@ -396,6 +398,7 @@ function dvLuuDeNghi(data) {
 /** Lấy danh sách mặt hàng và ngân sách của 1 tháng ("yyyy-MM"). */
 function dvLayTheoThang(maNamHoc, thangSuDung) {
   try {
+    requireMonth_(maNamHoc, thangSuDung);
     var parts = (thangSuDung || "").split("-");
     if (parts.length !== 2) return { danhSach: [], tong: 0, daTonTai: false };
 
@@ -438,6 +441,7 @@ function dvLayTheoThang(maNamHoc, thangSuDung) {
 /** Xóa 1 mặt hàng đã lưu khỏi phiếu tháng. */
 function dvXoaMatHang(maNamHoc, thangSuDung, viTriDong) {
   return cshsWithWriteLock_(function() { try {
+    requireMonth_(maNamHoc, thangSuDung);
     var tim = dvTimDongMatHang_(maNamHoc, thangSuDung, viTriDong);
     if (tim.loi) return { success: false, message: tim.loi };
 
@@ -455,6 +459,7 @@ function dvXoaMatHang(maNamHoc, thangSuDung, viTriDong) {
 /** Sửa 1 mặt hàng đã lưu trên phiếu tháng (có đối chiếu tên cũ). */
 function dvSuaMatHang(maNamHoc, thangSuDung, viTriDong, duLieuMoi, tenCu) {
   return cshsWithWriteLock_(function() { try {
+    requireMonth_(maNamHoc, thangSuDung);
     if (!duLieuMoi || !duLieuMoi.tenMatHang || duLieuMoi.tenMatHang.toString().trim() === "") {
       return { success: false, message: "Tên mặt hàng không được để trống!" };
     }
@@ -497,6 +502,7 @@ function dvSuaMatHang(maNamHoc, thangSuDung, viTriDong, duLieuMoi, tenCu) {
 /** Xuất Excel/PDF trực tiếp sheet phiếu DNVT của tháng đang chọn. */
 function dvXuatFile(thangSuDung, maNamHoc, dinhDang) {
   try {
+    requireMonth_(maNamHoc, thangSuDung);
     var parts = (thangSuDung || "").split("-");
     var nam = parseInt(parts[0], 10);
     var thang = parseInt(parts[1], 10);
@@ -570,15 +576,11 @@ function dvThongKe(maNamHoc) {
     });
 
     var dsThang = [];
-    var daCo = {};
     namHocDanhSachThang(info.ma).forEach(function(item) {
       var moc = item.nam * 12 + item.thang;
-      daCo[moc] = true;
       dsThang.push(map[moc] || { thang: item.thang, nam: item.nam, tong: 0, soMatHang: 0, coPhieu: false });
     });
-    Object.keys(map).forEach(function(k) {
-      if (!daCo[k]) dsThang.push(map[k]);
-    });
+
     dsThang.sort(function(a, b) { return (a.nam * 12 + a.thang) - (b.nam * 12 + b.thang); });
 
     var luyKe = 0;

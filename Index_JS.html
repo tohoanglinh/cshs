@@ -62,4 +62,66 @@
     }
     thucHienVeTrangChu_();
   }
+  (function setupCalendar() {
+    var select = document.getElementById('globalSelectNamHoc');
+    var previous = select.value;
+    if (!previous) {
+      document.querySelectorAll('.menu-card').forEach(function(b) { b.disabled = true; });
+      return;
+    }
+    function applyYear() {
+      var y = select.selectedOptions[0].dataset;
+      var monday = schoolDate();
+      monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
+      document.querySelectorAll('input[type=date], input[type=month]').forEach(function(el) {
+        var size = el.type === 'month' ? 7 : 10;
+        el.min = y.start.slice(0, size);
+        el.max = y.end.slice(0, size);
+        el.value = y.date.slice(0, size);
+        if (['filterTuNgay','tkTuNgay'].includes(el.id)) el.value = y.date.slice(0, 7) + '-01';
+        if (el.id === 'tcTuNgay') el.value = formatDateYMD(monday) < y.start ? y.start : formatDateYMD(monday);
+        el.defaultValue = el.value;
+      });
+    }
+    document.addEventListener('change', function(event) {
+      var el = event.target;
+      if (!el.matches('input[type=date], input[type=month]') || !el.min || !el.max) return;
+      if (!el.value || el.value < el.min || el.value > el.max) {
+        event.stopImmediatePropagation();
+        el.value = el.defaultValue;
+        window.alert('Vui lòng chọn ngày hoặc tháng trong năm học.');
+        el.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    }, true);
+    applyYear();
+    select.onchange = function() {
+      if (!window.confirm('Đổi năm học sẽ xóa dữ liệu chưa lưu. Tiếp tục?')) {
+        select.value = previous;
+        return;
+      }
+      previous = select.value;
+      bcResetForm();
+      bcCurrentData = [];
+      bcChuyenTab('nhap');
+      dvDanhSachCho = [];
+      dvDanhSachDaLuu = [];
+      dvRenderDanhSachCho_();
+      dvChuyenTab('nhap');
+      ttDanhSachNgayHienTai = [];
+      ttDanhSachNgayGoc = [];
+      ttTuNgayDangXem = ttDenNgayDangXem = '';
+      ttNgayNghi = {};
+      ttChuyenTab('nhap');
+      nsDataGV = [];
+      nsHeaders = [];
+      nsChuyenTab('danhSach');
+      kpiDuLieu = null;
+      kpiChonTab('nhap');
+      ['kpiNV','kpiKy','kpiTkKetQua','dvDanhSachDaLuu','tcTableBody','listBaoCao','ttDanhSachThang','ttDanhSachNgay'].forEach(function(id) {
+        document.getElementById(id).replaceChildren();
+      });
+      document.querySelectorAll('.screen-page input[type=text], .screen-page input[type=number]').forEach(function(el) { el.value = ''; });
+      applyYear();
+    };
+  })();
 </script>
