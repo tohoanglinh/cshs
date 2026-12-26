@@ -1,4 +1,7 @@
 """Run from repo root with Python Playwright and Chromium installed."""
+import json
+import subprocess
+import sys
 import re
 import shutil
 from pathlib import Path
@@ -12,7 +15,7 @@ def render(name):
 
 html = re.sub(r'<script src=.*?</script>', '', render('Index'))
 html = re.sub(r'<\? var years.*?</select>',
-              '<option value="2026" data-start="2026-08-01" data-end="2027-07-31" '
+              '<option value="2627" data-start="2026-09-01" data-end="2027-08-31" '
               'data-date="2026-10-01">2026 – 2027</option></select>', html, flags=re.S)
 html = html.replace('<head>', '''<head><script>
 const requests = {};
@@ -28,6 +31,18 @@ window.Swal = {fire:()=>Promise.resolve({})};
 window.google = {script:{run}};
 window.exprEval = {Parser:class {}};
 </script>''', 1)
+
+fixture = sys.argv[1] if len(sys.argv) > 1 else 'tests/synthetic.json'
+calls = json.loads(subprocess.check_output(
+    ['node', 'tests/integration.cjs', fixture, '--json', *(['--readback'] if len(sys.argv) > 1 else [])]))['calls']
+modules = [
+    (['layDanhSachLop', 'bcLayDanhMucLoi'], '#lop', '1A'),
+    (['tcLayDuLieu'], '#dsGiaoVien', 'QA Alpha'),
+    (['nsLayDanhSach'], '#tbNhanSuBody', 'QA Alpha'),
+    (['ttLayDSGV', 'ttLayTheoKhoangNgay'], '#ttDanhSachNgay', 'QA Alpha'),
+    (['dvLayTheoThang'], '#dvDanhSachDaLuu', 'QA Paper'),
+    (['kpiKhoiTaoDuLieu'], '#kpiNV', 'QA001'),
+]
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=shutil.which('chromium'))
@@ -58,9 +73,14 @@ with sync_playwright() as pw:
                 assert page.get_attribute('#moduleStatus', 'data-kind') == 'empty'
                 page.click('.back-home')
                 card.press('Enter')
-                page.evaluate("""requests.layDanhSachLop.ok(['1A']);
-                    requests.bcLayDanhMucLoi.ok({viPhamGioAn:['Test']})""")
-                assert page.get_attribute('#moduleStatus', 'data-kind') == 'success'
+            names, selector, expected = modules[i]
+            for name in names:
+                page.evaluate("([key,data]) => requests[key].ok(data)", [name, calls[name]])
+            check()
+            assert page.get_attribute('#moduleStatus', 'data-kind') == 'success'
+            assert expected in page.locator(selector).evaluate(
+                'el => el.textContent + Array.from(el.querySelectorAll("option,input"), x => x.value).join()'), i
+            if i == 0:
                 page.select_option('#lop', '1A')
                 page.locator('.chip').press('Space')
                 assert page.get_attribute('.chip', 'aria-pressed') == 'true'
@@ -95,9 +115,9 @@ with sync_playwright() as pw:
         page.evaluate("""window.confirm = () => true;
             const year = document.querySelector('#globalSelectNamHoc');
             const next = year.selectedOptions[0].cloneNode(true);
-            next.value = '2027';
+            next.value = '2728';
             year.add(next);
-            year.value = '2027';
+            year.value = '2728';
             year.dispatchEvent(new Event('change', {bubbles:true}));""")
         check()
         page.evaluate("requests.nsLayDanhSach.ok({headers:['Old'],data:[['Stale']]})")

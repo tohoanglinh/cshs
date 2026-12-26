@@ -1,0 +1,110 @@
+{
+  "DSGV": [
+    [
+      "Họ tên",
+      "Mã nhân viên",
+      "Chức vụ",
+      "Lớp",
+      "Bộ phận"
+    ],
+    [
+      "QA Alpha",
+      "QA001",
+      "Nhân viên",
+      "1A",
+      "QA"
+    ]
+  ],
+  "TrucCong": [
+    [
+      "Thứ",
+      "Ngày",
+      "C1A",
+      "C1B",
+      "C2A",
+      "C2B"
+    ],
+    [
+      "Thứ năm",
+      "2026-10-01",
+      "QA Alpha"
+    ]
+  ],
+  "TrongTrua": [
+    [
+      "Dấu thời gian",
+      "Ngày",
+      "Họ và tên",
+      "Bộ phận",
+      "Lớp"
+    ],
+    [
+      "QA",
+      "2026-10-01",
+      "QA Alpha",
+      "QA",
+      "1A"
+    ]
+  ],
+  "Template_DNVT": [
+    [
+      "Chi phí ngân sách dự kiến",
+      "100000"
+    ]
+  ],
+  "Tháng 10.26": [
+    [
+      "TT",
+      "Tên mặt hàng",
+      "ĐVT",
+      "Số lượng",
+      "Đơn giá",
+      "Thành tiền",
+      "Ghi chú"
+    ],
+    [
+      "1",
+      "QA Paper",
+      "Tờ",
+      "2",
+      "1000",
+      "2000",
+      "QA"
+    ],
+    [
+      "TỔNG",
+      "",
+      "",
+      "",
+      "",
+      "2000"
+    ]
+  ],
+  "BaoCao": [
+    [
+      "Dấu thời gian",
+      "Ngày",
+      "Lớp",
+      "Ăn",
+      "Ngủ",
+      "Cơm",
+      "Phối hợp",
+      "Vệ sinh",
+      "Bản thân",
+      "Văn hóa"
+    ]
+  ],
+  "DanhMucLoi": [
+    [
+      "Ăn",
+      "Ngủ",
+      "Cơm",
+      "Vệ sinh",
+      "Bản thân",
+      "Văn hóa"
+    ],
+    [
+      "QA Test"
+    ]
+  ]
+}

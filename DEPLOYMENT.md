@@ -22,6 +22,7 @@ Use Node.js 22, Python 3 and an isolated Python environment. The browser test us
 
 ```bash
 node tests/calendar.cjs
+node tests/integration.cjs
 python3 -m venv /tmp/cshs-qa
 source /tmp/cshs-qa/bin/activate
 python -m pip install playwright==1.62.0
@@ -47,3 +48,9 @@ git diff --check
 - **Unreviewed changes** — Pause uploads. Compare editor HEAD with both Git revisions in a separate directory. Preserve remote edits, review the differences and reconcile them in GitHub. A manual run cannot override the comparison.
 - **Upload or verification failure** — Inspect the job summary and compare remote files before retrying. If HEAD already matches, rerun verification on main. If HEAD still matches the original baseline, rerun the failed push job while its commit is still current.
 - **Regression after a verified upload** — Revert the offending source commit on a branch, test, then merge the revert into main. Confirm the new run and repeat smoke checks. Source rollback cannot undo spreadsheet writes or property changes.
+
+## Spreadsheet regression tests
+
+The deployment workflow runs `node tests/integration.cjs` with [synthetic rows](tests/synthetic.json) before uploading. Node runs the six service modules with a local adapter for spreadsheet ranges, properties, dates and locks. The browser suite sends the resulting payloads to the UI callbacks. Neither test has access to school files.
+
+For a separate Google Sheets round trip, create a disposable workbook from the fixture using the JSON keys as tab titles. Read each tab into an array of rows and save the same JSON structure outside the repository. Run `node tests/integration.cjs /tmp/qa.json --json` and write its generated `row` to the empty range `BaoCao!A2:J2` in that workbook only. Fetch all tabs again into a fresh snapshot and run `python tests/responsive.py /tmp/readback.json`. The suite reads an existing report instead of appending a duplicate. Keep real staff data and credentials out of the fixture. This check does not exercise Google's Apps Script runtime or replace the authenticated smoke test.
