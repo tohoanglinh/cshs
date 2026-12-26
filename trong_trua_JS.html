@@ -1,105 +1,93 @@
 <script>
-  // ==== Biến toàn cục của module Trông trưa ====
-  var ttDanhSachGV = [];      // [{hoTen, boPhan}] toàn bộ nhân sự (tra Bộ phận tự động)
-  var ttDanhSachLop = [];     // Danh sách lớp
-  var ttDanhSachNgayHienTai = []; // [{ngay, hoTen, boPhan, lop}] của KHOẢNG NGÀY đang xem/nhập
-  var ttDanhSachNgayGoc = [];     // Bản gốc (đã tải/đã lưu) của khoảng đang xem, để so sánh phát hiện thay đổi chưa lưu
-  var ttTuNgayDangXem = '';       // "yyyy-MM-dd" - đầu khoảng ngày đang thực sự hiển thị trên màn hình
-  var ttDenNgayDangXem = '';      // "yyyy-MM-dd" - cuối khoảng ngày đang thực sự hiển thị trên màn hình
-  var ttDanhSachThangHienTai = []; // [{ngay, ngayHienThi, danhSach}] các ngày có người của tháng đang chọn
-  var ttThangTrangHienTai = 0;     // Trang hiện tại (0-based) khi hiển thị Danh sách trông trưa tháng theo trang
-  var TT_SO_NGAY_MOI_TRANG = 5;    // Số ngày tối đa hiển thị mỗi trang (Danh sách trông trưa tháng)
+  var ttDanhSachGV = [];
+  var ttDanhSachLop = [];
+  var ttDanhSachNgayHienTai = [];
+  var ttDanhSachNgayGoc = [];
+  var ttTuNgayDangXem = '';
+  var ttDenNgayDangXem = '';
+  var ttDanhSachThangHienTai = [];
+  var ttThangTrangHienTai = 0;
+  var TT_SO_NGAY_MOI_TRANG = 5;
 
-  var ttSapXepCot = 'ngay';        // Cột đang sắp xếp của bảng khoảng ngày: 'ngay' | 'hoTen' | 'boPhan' | 'lop'
-  var ttSapXepChieu = 1;           // 1 = tăng dần, -1 = giảm dần
-  var ttTrangKhoangHienTai = 0;    // Trang hiện tại (0-based) của bảng danh sách khoảng ngày đang nhập
-  var TT_SO_DONG_MOI_TRANG = 10;   // Số dòng tối đa hiển thị mỗi trang (bảng danh sách khoảng ngày)
+  var ttSapXepCot = 'ngay';
+  var ttSapXepChieu = 1;
+  var ttTrangKhoangHienTai = 0;
+  var TT_SO_DONG_MOI_TRANG = 10;
 
-  var ttNgayNghi = {};             // "yyyy-MM-dd" -> lý do nghỉ. Ngày nằm trong đây sẽ KHÔNG xếp trông trưa
+  var ttNgayNghi = {};
+  var ttTkDuLieu = [];
 
-  // 1. Hàm hỗ trợ định dạng ngày YYYY-MM-DD / YYYY-MM
-  function ttFormatDate(date) {
-    var d = new Date(date), month = '' + (d.getMonth() + 1), day = '' + d.getDate(), year = d.getFullYear();
-    if (month.length < 2) month = '0' + month;
-    if (day.length < 2) day = '0' + day;
-    return [year, month, day].join('-');
-  }
-  function ttFormatThang(date) {
-    var d = new Date(date), month = '' + (d.getMonth() + 1), year = d.getFullYear();
-    if (month.length < 2) month = '0' + month;
-    return year + '-' + month;
-  }
-  // "2026-08" -> "08/2026" (hiển thị)
-  function formatThangHienThiTT(thangStr) {
-    var p = (thangStr || '').split('-');
-    if (p.length !== 2) return thangStr;
-    return p[1] + '/' + p[0];
-  }
-  // "2026-08-28" -> "28/08/2026" (hiển thị)
-  function formatNgayHienThiTT(ngayStr) {
-    var p = (ngayStr || '').split('-');
-    if (p.length !== 3) return ngayStr;
-    return p[2] + '/' + p[1] + '/' + p[0];
-  }
-
-  // 1b. Hàm hỗ trợ xử lý Thứ trong tuần (dựng Date theo giờ địa phương để không lệch ngày)
   function ttParseNgay(ngayStr) {
     var p = (ngayStr || '').split('-');
     return new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
   }
+
   function ttLaCuoiTuan(ngayStr) {
-    var thu = ttParseNgay(ngayStr).getDay(); // 0 = CN, 6 = T7
+    var thu = ttParseNgay(ngayStr).getDay();
     return thu === 0 || thu === 6;
   }
-  // Ngày nghỉ do người dùng khai báo (khác Thứ 7/CN) - không tổ chức trông trưa
+
   function ttLaNgayNghi(ngayStr) {
     return Object.prototype.hasOwnProperty.call(ttNgayNghi, ngayStr);
   }
-  function ttEscHtml(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function(ch) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
-    });
-  }
-  // Trả về mảng "yyyy-MM-dd" của TẤT CẢ các ngày từ tuNgay đến denNgay (bao gồm 2 đầu mút)
+
   function ttDanhSachNgayTrongKhoang(tuNgay, denNgay) {
     var ket = [];
     var d = ttParseNgay(tuNgay);
     var dCuoi = ttParseNgay(denNgay);
-    var soNgayToiDa = 370; // giới hạn an toàn, tránh vòng lặp vô hạn nếu dữ liệu bất thường
     var dem = 0;
-    while (d.getTime() <= dCuoi.getTime() && dem < soNgayToiDa) {
-      ket.push(ttFormatDate(d));
+    while (d.getTime() <= dCuoi.getTime() && dem < 370) {
+      ket.push(formatDateYMD(d));
       d.setDate(d.getDate() + 1);
       dem++;
     }
     return ket;
   }
-  // Kiểm tra thứ tự hợp lệ của khoảng ngày
+
   function ttKiemTraThuTuKhoangNgay(tuNgay, denNgay) {
     if (!tuNgay || !denNgay) return { hopLe: false, loi: 'Vui lòng chọn đầy đủ "Từ ngày" và "Đến ngày"!' };
     if (denNgay < tuNgay) return { hopLe: false, loi: '"Đến ngày" phải sau hoặc bằng "Từ ngày"!' };
     return { hopLe: true };
   }
 
-  // 2. Thiết lập mặc định: hôm nay & tháng hiện tại
   (function ttKhoiTaoMacDinh() {
     var today = new Date();
-    var elTu = document.getElementById('ttTuNgay');
-    var elDen = document.getElementById('ttDenNgay');
-    var elThang = document.getElementById('ttThang');
-    var elTkThang = document.getElementById('ttTkThang');
-    if (elTkThang) elTkThang.value = ttFormatThang(today);
-    if (elTu) elTu.value = ttFormatDate(today);
-    if (elDen) elDen.value = ttFormatDate(today);
-    if (elThang) elThang.value = ttFormatThang(today);
-    var elNghiTu = document.getElementById('ttNghiTu');
-    var elNghiDen = document.getElementById('ttNghiDen');
-    if (elNghiTu) elNghiTu.value = ttFormatDate(today);
-    if (elNghiDen) elNghiDen.value = ttFormatDate(today);
+    var thangStr = formatMonthYM(today);
+    var ngayStr = formatDateYMD(today);
+    ['ttTkThang', 'ttThang'].forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) el.value = thangStr;
+    });
+    ['ttTuNgay', 'ttDenNgay', 'ttNghiTu', 'ttNghiDen'].forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) el.value = ngayStr;
+    });
   })();
 
-  // 3. Chuyển tab (Nhập / Tra cứu / Thống kê)
-  function chuyenTabTrongTrua(tabName) {
+  function ttKhoiTao() {
+    google.script.run
+      .withSuccessHandler(function(res) {
+        ttDanhSachGV = (res && res.dsgv) || [];
+        ttDanhSachLop = (res && res.dsLop) || [];
+
+        document.getElementById('dsHoTenTT').innerHTML = ttDanhSachGV.map(function(gv) {
+          return '<option value="' + escapeHtml(gv.hoTen) + '">';
+        }).join('');
+        document.getElementById('dsLopTT').innerHTML = ttDanhSachLop.map(function(l) {
+          return '<option value="' + escapeHtml(l) + '">';
+        }).join('');
+      })
+      .withFailureHandler(function(err) {
+        console.error('Lỗi tải danh sách nhân sự Trông trưa: ', err);
+      })
+      .ttLayDSGV(maNamHocHienTai());
+
+    ttDoiKhoangNgay_();
+    ttTaiDanhSachThang_();
+    ttTaiNgayNghi_();
+  }
+
+  function ttChuyenTab(tabName) {
     document.getElementById('tt-tab-nhap').classList.remove('active');
     document.getElementById('tt-tab-tracuu').classList.remove('active');
     document.getElementById('tt-tab-thongke').classList.remove('active');
@@ -116,65 +104,29 @@
     } else if (tabName === 'thongke') {
       document.getElementById('tt-tab-thongke').classList.add('active');
       navs[2].classList.add('active');
-      taiThongKeTT(); // luôn tải lại để thấy dữ liệu mới nhất sau khi lưu ở tab Nhập
+      ttTaiThongKe();
     }
   }
 
-  // 4. Tải danh sách nhân sự (Họ tên + Bộ phận) & danh sách lớp theo năm học đang chọn
-  function taiDanhSachGVTrongTrua() {
-    var maNamHoc = maNamHocHienTai();
-
-    google.script.run
-      .withSuccessHandler(function(res) {
-        ttDanhSachGV = (res && res.dsgv) || [];
-        ttDanhSachLop = (res && res.dsLop) || [];
-
-        var dlHoTen = document.getElementById('dsHoTenTT');
-        dlHoTen.innerHTML = ttDanhSachGV.map(function(gv) {
-          return '<option value="' + gv.hoTen + '">';
-        }).join('');
-
-        var dlLop = document.getElementById('dsLopTT');
-        dlLop.innerHTML = ttDanhSachLop.map(function(l) {
-          return '<option value="' + l + '">';
-        }).join('');
-      })
-      .withFailureHandler(function(err) {
-        console.error('Lỗi tải danh sách nhân sự Trông trưa: ', err);
-      })
-      .layDSGVChoTrongTrua(maNamHoc);
-
-    // Đồng thời tải luôn dữ liệu khoảng ngày đang chọn và tổng quan cả tháng
-    doiKhoangNgayTrongTrua();
-    taiDanhSachThangTT();
-    taiNgayNghiTT();
-  }
-
-  // 5. Tự động điền Bộ phận khi gõ/chọn Họ và tên
-  function tuDongDienBoPhan() {
+  function ttTuDongDienBoPhan() {
     var ten = document.getElementById('ttHoTen').value.trim().toLowerCase();
     var elBoPhan = document.getElementById('ttBoPhan');
     if (!ten) { elBoPhan.value = ''; return; }
-
     var found = ttDanhSachGV.find(function(gv) {
       return (gv.hoTen || '').trim().toLowerCase() === ten;
     });
     elBoPhan.value = found ? (found.boPhan || '') : '';
   }
 
-  // 6. Cập nhật nhãn "cho ngày .../cho khoảng từ ngày ... đến ngày ..." trong khung Thêm
-  function ttCapNhatNhanKhoangNgay(tuNgay, denNgay) {
+  function ttCapNhatNhanKhoangNgay_(tuNgay, denNgay) {
     var el = document.getElementById('ttKhoangNgayHienThi');
     if (!el) return;
-    if (tuNgay === denNgay) {
-      el.innerText = 'ngày ' + formatNgayHienThiTT(tuNgay);
-    } else {
-      el.innerText = 'từ ngày ' + formatNgayHienThiTT(tuNgay) + ' đến ngày ' + formatNgayHienThiTT(denNgay);
-    }
+    el.innerText = tuNgay === denNgay
+      ? ('ngày ' + formatDateDMY(tuNgay))
+      : ('từ ngày ' + formatDateDMY(tuNgay) + ' đến ngày ' + formatDateDMY(denNgay));
   }
 
-  // 6b. Cập nhật ô ghi chú cảnh báo (cuối tuần / ngày nghỉ / không hợp lệ) & khóa nút Thêm khi cần
-  function ttCapNhatGhiChuKhoangNgay(tuNgay, denNgay) {
+  function ttCapNhatGhiChuKhoangNgay_(tuNgay, denNgay) {
     var el = document.getElementById('ttGhiChuKhoangNgay');
     var btn = document.getElementById('ttBtnThem');
     if (!el) return;
@@ -194,15 +146,12 @@
     }
 
     if (btn) btn.disabled = false;
-
     var ghiChu = [];
     if (ngayCuoiTuan.length > 0) {
-      ghiChu.push('⚠️ ' + ngayCuoiTuan.length + ' ngày rơi vào Thứ 7/Chủ nhật (' +
-        ngayCuoiTuan.map(formatNgayHienThiTT).join(', ') + ')');
+      ghiChu.push('⚠️ ' + ngayCuoiTuan.length + ' ngày rơi vào Thứ 7/Chủ nhật (' + ngayCuoiTuan.map(formatDateDMY).join(', ') + ')');
     }
     if (ngayNghi.length > 0) {
-      ghiChu.push('🏖️ ' + ngayNghi.length + ' ngày nghỉ (' +
-        ngayNghi.map(formatNgayHienThiTT).join(', ') + ')');
+      ghiChu.push('🏖️ ' + ngayNghi.length + ' ngày nghỉ (' + ngayNghi.map(formatDateDMY).join(', ') + ')');
     }
     if (ghiChu.length > 0) {
       el.className = 'tt-range-note tt-note-warning';
@@ -210,8 +159,7 @@
     }
   }
 
-  // 7. Khi đổi "Từ ngày"/"Đến ngày" -> tải lại danh sách đã lưu của cả khoảng, đồng bộ Tháng
-  function doiKhoangNgayTrongTrua() {
+  function ttDoiKhoangNgay_() {
     var tuNgay = document.getElementById('ttTuNgay').value;
     var denNgay = document.getElementById('ttDenNgay').value;
 
@@ -226,69 +174,61 @@
       return;
     }
 
-    // Đồng bộ ô Tháng theo Từ ngày đang chọn
     var elThang = document.getElementById('ttThang');
     var thangCuaTuNgay = tuNgay.substring(0, 7);
     if (elThang && elThang.value !== thangCuaTuNgay) elThang.value = thangCuaTuNgay;
 
-    ttCapNhatNhanKhoangNgay(tuNgay, denNgay);
-    ttCapNhatGhiChuKhoangNgay(tuNgay, denNgay);
-
-    var maNamHoc = maNamHocHienTai();
+    ttCapNhatNhanKhoangNgay_(tuNgay, denNgay);
+    ttCapNhatGhiChuKhoangNgay_(tuNgay, denNgay);
     document.getElementById('ttDanhSachNgay').innerHTML = '<div class="tt-empty">Đang tải dữ liệu...</div>';
 
     google.script.run
       .withSuccessHandler(function(res) {
         ttDanhSachNgayHienTai = res || [];
-        ttDanhSachNgayGoc = JSON.parse(JSON.stringify(ttDanhSachNgayHienTai)); // lưu bản gốc để so sánh sau này
+        ttDanhSachNgayGoc = JSON.parse(JSON.stringify(ttDanhSachNgayHienTai));
         ttTuNgayDangXem = tuNgay;
         ttDenNgayDangXem = denNgay;
         ttTrangKhoangHienTai = 0;
-        ttXoaTrangBoLocKhoang();
-        renderDanhSachKhoangTT();
-        renderDanhSachThangTT(); // cập nhật lại highlight khoảng ngày đang chọn trong danh sách tháng
+        ttXoaTrangBoLocKhoang_();
+        ttRenderDanhSachKhoang();
+        ttRenderDanhSachThang_();
       })
-      .withFailureHandler(function(err) {
+      .withFailureHandler(function() {
         ttDanhSachNgayHienTai = [];
         ttDanhSachNgayGoc = [];
         ttTuNgayDangXem = tuNgay;
         ttDenNgayDangXem = denNgay;
         ttTrangKhoangHienTai = 0;
-        ttXoaTrangBoLocKhoang();
-        renderDanhSachKhoangTT();
-        renderDanhSachThangTT();
+        ttXoaTrangBoLocKhoang_();
+        ttRenderDanhSachKhoang();
+        ttRenderDanhSachThang_();
       })
-      .layTrongTruaTheoKhoangNgay(tuNgay, denNgay, maNamHoc);
+      .ttLayTheoKhoangNgay(tuNgay, denNgay, maNamHocHienTai());
   }
 
-  // 7b. Kiểm tra xem danh sách đang nhập của khoảng ngày hiện tại có khác với bản gốc đã tải/lưu hay không
-  function coThayDoiChuaLuuTT() {
+  function ttCoThayDoiChuaLuu() {
     return JSON.stringify(ttDanhSachNgayHienTai) !== JSON.stringify(ttDanhSachNgayGoc);
   }
 
-  // 7c. Đổi "Từ ngày"/"Đến ngày", có cảnh báo nếu khoảng ngày hiện tại còn dữ liệu
-  //     vừa thêm mà CHƯA bấm Lưu (tránh mất dữ liệu do bấm nhầm/vô ý).
-  //     onHuy: hàm gọi lại nếu người dùng chọn KHÔNG chuyển.
-  function doiKhoangNgayTrongTruaCoXacNhan(onHuy) {
+  function ttDoiKhoangNgayCoXacNhan(onHuy) {
     var elTu = document.getElementById('ttTuNgay');
     var elDen = document.getElementById('ttDenNgay');
 
-    if (!coThayDoiChuaLuuTT()) {
-      doiKhoangNgayTrongTrua();
-      taiDanhSachThangTT();
+    if (!ttCoThayDoiChuaLuu()) {
+      ttDoiKhoangNgay_();
+      ttTaiDanhSachThang_();
       return;
     }
 
     var moTaKhoangCu = ttTuNgayDangXem
       ? (ttTuNgayDangXem === ttDenNgayDangXem
-          ? 'ngày ' + formatNgayHienThiTT(ttTuNgayDangXem)
-          : 'từ ngày ' + formatNgayHienThiTT(ttTuNgayDangXem) + ' đến ngày ' + formatNgayHienThiTT(ttDenNgayDangXem))
+          ? 'ngày ' + formatDateDMY(ttTuNgayDangXem)
+          : 'từ ngày ' + formatDateDMY(ttTuNgayDangXem) + ' đến ngày ' + formatDateDMY(ttDenNgayDangXem))
       : 'khoảng ngày hiện tại';
 
     Swal.fire({
       title: 'Bạn chưa lưu dữ liệu!',
-      text: 'Danh sách vừa thêm cho ' + moTaKhoangCu +
-            ' sẽ bị mất nếu chuyển sang khoảng ngày khác mà chưa bấm Lưu. Cô có chắc muốn tiếp tục?',
+      text: 'Danh sách vừa thêm cho ' + moTaKhoangCu + ' sẽ bị mất nếu chuyển sang khoảng ngày khác mà chưa bấm Lưu. Cô có chắc muốn tiếp tục?',
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#d33',
@@ -297,20 +237,17 @@
       cancelButtonText: 'Ở lại nhập tiếp'
     }).then(function(result) {
       if (result.isConfirmed) {
-        doiKhoangNgayTrongTrua();
-        taiDanhSachThangTT();
+        ttDoiKhoangNgay_();
+        ttTaiDanhSachThang_();
       } else {
-        elTu.value = ttTuNgayDangXem; // khôi phục lại khoảng ngày cũ trên 2 ô input
+        elTu.value = ttTuNgayDangXem;
         elDen.value = ttDenNgayDangXem;
         if (typeof onHuy === 'function') onHuy();
       }
     });
   }
 
-  // 8. Khi đổi Tháng làm việc -> tải lại Danh sách trông trưa cả tháng (chỉ ngày có người).
-  //    Nếu "Từ ngày"/"Đến ngày" đang chọn không thuộc tháng mới, đưa cả 2 về ngày 1 của
-  //    tháng đó (có xác nhận nếu khoảng ngày cũ còn dữ liệu chưa lưu).
-  function doiThangTrongTrua() {
+  function ttDoiThang() {
     var thangVal = document.getElementById('ttThang').value;
     var elTu = document.getElementById('ttTuNgay');
     var elDen = document.getElementById('ttDenNgay');
@@ -323,44 +260,38 @@
       var thangCu = ttTuNgayDangXem ? ttTuNgayDangXem.substring(0, 7) : thangVal;
       elTu.value = thangVal + '-01';
       elDen.value = thangVal + '-01';
-      doiKhoangNgayTrongTruaCoXacNhan(function() {
-        // Người dùng hủy chuyển ngày -> khôi phục lại Tháng làm việc về đúng tháng cũ
+      ttDoiKhoangNgayCoXacNhan(function() {
         document.getElementById('ttThang').value = thangCu;
-        taiDanhSachThangTT();
+        ttTaiDanhSachThang_();
       });
     } else {
-      taiDanhSachThangTT();
+      ttTaiDanhSachThang_();
     }
   }
 
-  // 8b. Tải Danh sách trông trưa của cả THÁNG đang chọn (gom theo ngày, chỉ ngày có người)
-  function taiDanhSachThangTT() {
+  function ttTaiDanhSachThang_() {
     var thangVal = document.getElementById('ttThang').value;
     if (!thangVal) return;
 
-    document.getElementById('ttThangHienThi').innerText = formatThangHienThiTT(thangVal);
-    renderNgayNghiTT();
-
-    var maNamHoc = maNamHocHienTai();
+    document.getElementById('ttThangHienThi').innerText = formatMonthMY(thangVal);
+    ttRenderNgayNghi_();
     document.getElementById('ttDanhSachThang').innerHTML = '<div class="tt-empty">Đang tải dữ liệu...</div>';
 
     google.script.run
       .withSuccessHandler(function(res) {
         ttDanhSachThangHienTai = res || [];
         ttThangTrangHienTai = 0;
-        renderDanhSachThangTT();
+        ttRenderDanhSachThang_();
       })
-      .withFailureHandler(function(err) {
+      .withFailureHandler(function() {
         ttDanhSachThangHienTai = [];
         ttThangTrangHienTai = 0;
-        renderDanhSachThangTT();
+        ttRenderDanhSachThang_();
       })
-      .layTrongTruaTheoThang(thangVal, maNamHoc);
+      .ttLayTheoThang(thangVal, maNamHocHienTai());
   }
 
-  // 8c. Vẽ lại Danh sách trông trưa cả tháng - mỗi ngày là 1 thẻ, bấm vào để sửa/thêm ngày đó
-  //     Chỉ hiển thị tối đa TT_SO_NGAY_MOI_TRANG ngày/trang, có nút chuyển trang (‹ Trước / Sau ›) nếu nhiều hơn.
-  function renderDanhSachThangTT() {
+  function ttRenderDanhSachThang_() {
     var box = document.getElementById('ttDanhSachThang');
     if (!box) return;
 
@@ -381,11 +312,11 @@
       var dangChon = !!(ttTuNgayDangXem && ttDenNgayDangXem &&
         ngayObj.ngay >= ttTuNgayDangXem && ngayObj.ngay <= ttDenNgayDangXem);
       var tenNguoi = ngayObj.danhSach.map(function(p) {
-        return p.hoTen + (p.lop ? ' (' + p.lop + ')' : '');
+        return escapeHtml(p.hoTen) + (p.lop ? ' (' + escapeHtml(p.lop) + ')' : '');
       }).join(', ');
 
-      html += '<div class="tt-month-day-card' + (dangChon ? ' active' : '') + '" onclick="chonNgayTuThangTT(\'' + ngayObj.ngay + '\')">' +
-        '<div class="tt-month-day-header"><span>📌 Ngày ' + ngayObj.ngayHienThi + '</span>' +
+      html += '<div class="tt-month-day-card' + (dangChon ? ' active' : '') + '" onclick="ttChonNgayTuThang(\'' + ngayObj.ngay + '\')">' +
+        '<div class="tt-month-day-header"><span>📌 Ngày ' + escapeHtml(ngayObj.ngayHienThi) + '</span>' +
         '<span class="tt-month-day-count">' + ngayObj.danhSach.length + ' người</span></div>' +
         '<div class="tt-month-day-names">' + tenNguoi + '</div>' +
         '</div>';
@@ -393,40 +324,29 @@
 
     if (tongSoTrang > 1) {
       html += '<div class="tt-month-pagination">' +
-        '<button type="button" class="tt-page-btn"' + (ttThangTrangHienTai === 0 ? ' disabled' : '') +
-          ' onclick="doiTrangThangTT(-1)">‹ Trước</button>' +
+        '<button type="button" class="tt-page-btn"' + (ttThangTrangHienTai === 0 ? ' disabled' : '') + ' onclick="ttDoiTrangThang(-1)">‹ Trước</button>' +
         '<span class="tt-page-info">Trang ' + (ttThangTrangHienTai + 1) + '/' + tongSoTrang + '</span>' +
-        '<button type="button" class="tt-page-btn"' + (ttThangTrangHienTai === tongSoTrang - 1 ? ' disabled' : '') +
-          ' onclick="doiTrangThangTT(1)">Sau ›</button>' +
+        '<button type="button" class="tt-page-btn"' + (ttThangTrangHienTai === tongSoTrang - 1 ? ' disabled' : '') + ' onclick="ttDoiTrangThang(1)">Sau ›</button>' +
         '</div>';
     }
 
     box.innerHTML = html;
   }
 
-  // 8c-2. Chuyển trang (lùi/tiến) của Danh sách trông trưa tháng
-  function doiTrangThangTT(delta) {
+  function ttDoiTrangThang(delta) {
     ttThangTrangHienTai += delta;
-    renderDanhSachThangTT();
+    ttRenderDanhSachThang_();
   }
 
-  // 8d. Bấm vào 1 ngày trong Danh sách tháng -> đưa ngày đó vào cả "Từ ngày" và "Đến ngày"
-  //     để xem/sửa/thêm người ngay trong khung Thêm người trông trưa phía trên
-  //     (có xác nhận nếu khoảng đang xem còn dữ liệu chưa lưu).
-  function chonNgayTuThangTT(ngayStr) {
+  function ttChonNgayTuThang(ngayStr) {
     document.getElementById('ttTuNgay').value = ngayStr;
     document.getElementById('ttDenNgay').value = ngayStr;
-    doiKhoangNgayTrongTruaCoXacNhan();
-
-    // Cuộn lên khung Thêm người để cô thấy ngay danh sách đang sửa
+    ttDoiKhoangNgayCoXacNhan();
     var addCard = document.querySelector('.tt-add-card');
     if (addCard) addCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
-  // 9. Thêm 1 người vào TẤT CẢ các ngày làm việc (Thứ 2 - Thứ 6) trong khoảng
-  //    "Từ ngày" - "Đến ngày" đang chọn (chưa lưu server, chỉ ở giao diện).
-  //    Ngày rơi vào Thứ 7/Chủ nhật sẽ tự động bị bỏ qua kèm cảnh báo.
-  function themNguoiTrongTrua() {
+  function ttThemNguoi() {
     var hoTen = document.getElementById('ttHoTen').value.trim();
     var boPhan = document.getElementById('ttBoPhan').value.trim();
     var lop = document.getElementById('ttLop').value.trim();
@@ -453,13 +373,11 @@
     var ngayCuoiTuanBiBoQua = dsNgay.filter(ttLaCuoiTuan);
     var ngayNghiBiBoQua = dsNgay.filter(function(n) { return !ttLaCuoiTuan(n) && ttLaNgayNghi(n); });
 
-    // Đúng theo yêu cầu: nếu cả khoảng (kể cả trường hợp nhập 1 ngày, Từ ngày = Đến ngày)
-    // đều rơi vào Thứ 7/Chủ nhật thì KHÔNG điền thông tin, chỉ đưa ra cảnh báo.
     if (ngayHopLe.length === 0) {
       Swal.fire({
         icon: 'warning',
         title: 'Không thể thêm!',
-        text: (tuNgay === denNgay ? 'Ngày ' + formatNgayHienThiTT(tuNgay) : 'Khoảng ngày đã chọn') +
+        text: (tuNgay === denNgay ? 'Ngày ' + formatDateDMY(tuNgay) : 'Khoảng ngày đã chọn') +
               ' rơi vào Thứ 7/Chủ nhật hoặc ngày nghỉ — không tổ chức trông trưa nên không thể thêm dữ liệu.',
         confirmButtonColor: '#f59e0b',
         confirmButtonText: 'Đã hiểu'
@@ -467,28 +385,24 @@
       return;
     }
 
-    // 1. KIỂM TRA TRÙNG LỚP cho từng ngày hợp lệ, ngày nào trùng thì bỏ qua ngày đó
-    var ngayTrungLop = [];  // [{ngay, nguoiDangTrong}]
-    var ngayDaThem = [];    // các ngày thực sự thêm/cập nhật thành công
+    var ngayTrungLop = [];
+    var ngayDaThem = [];
 
     ngayHopLe.forEach(function(ngay) {
       var idxTrungLop = ttDanhSachNgayHienTai.findIndex(function(item) {
         return item.ngay === ngay && (item.lop || '').trim().toLowerCase() === lop.toLowerCase();
       });
-
       if (idxTrungLop !== -1) {
         var nguoiDangTrong = ttDanhSachNgayHienTai[idxTrungLop].hoTen;
         if ((nguoiDangTrong || '').trim().toLowerCase() !== hoTen.toLowerCase()) {
           ngayTrungLop.push({ ngay: ngay, nguoiDangTrong: nguoiDangTrong });
-          return; // Bỏ qua ngày này, không thêm
+          return;
         }
       }
 
-      // 2. Nếu người này đã có trong danh sách của đúng ngày đó -> cập nhật lại Lớp/Bộ phận
       var idxTrung = ttDanhSachNgayHienTai.findIndex(function(item) {
         return item.ngay === ngay && (item.hoTen || '').trim().toLowerCase() === hoTen.toLowerCase();
       });
-
       if (idxTrung !== -1) {
         ttDanhSachNgayHienTai[idxTrung].boPhan = boPhan;
         ttDanhSachNgayHienTai[idxTrung].lop = lop;
@@ -498,25 +412,23 @@
       ngayDaThem.push(ngay);
     });
 
-    // Gom các cảnh báo lại (nếu có) để hiển thị 1 lần, tránh làm phiền nhiều lần
     var canhBao = [];
     if (ngayCuoiTuanBiBoQua.length > 0) {
       canhBao.push('⚠️ ' + ngayCuoiTuanBiBoQua.length + ' ngày rơi vào Thứ 7/Chủ nhật (' +
-        ngayCuoiTuanBiBoQua.map(formatNgayHienThiTT).join(', ') + ') đã được BỎ QUA vì trường không tổ chức trông trưa.');
+        ngayCuoiTuanBiBoQua.map(formatDateDMY).join(', ') + ') đã được BỎ QUA vì trường không tổ chức trông trưa.');
     }
     if (ngayNghiBiBoQua.length > 0) {
       canhBao.push('🏖️ ' + ngayNghiBiBoQua.length + ' ngày nghỉ (' +
-        ngayNghiBiBoQua.map(formatNgayHienThiTT).join(', ') + ') đã được BỎ QUA vì không tổ chức trông trưa.');
+        ngayNghiBiBoQua.map(formatDateDMY).join(', ') + ') đã được BỎ QUA vì không tổ chức trông trưa.');
     }
     if (ngayTrungLop.length > 0) {
       var chiTiet = ngayTrungLop.map(function(x) {
-        return formatNgayHienThiTT(x.ngay) + ' (đã có ' + x.nguoiDangTrong + ')';
+        return formatDateDMY(x.ngay) + ' (đã có ' + escapeHtml(x.nguoiDangTrong) + ')';
       }).join('; ');
-      canhBao.push('⚠️ Lớp ' + lop + ' đã có người trông vào: ' + chiTiet + ' — những ngày này đã được BỎ QUA.');
+      canhBao.push('⚠️ Lớp ' + escapeHtml(lop) + ' đã có người trông vào: ' + chiTiet + ' — những ngày này đã được BỎ QUA.');
     }
 
     if (ngayDaThem.length === 0) {
-      // Không thêm được ngày nào (toàn bộ bị trùng lớp) -> chỉ cảnh báo, giữ nguyên form để cô sửa
       Swal.fire({
         icon: 'warning',
         title: 'Không thêm được ngày nào!',
@@ -527,31 +439,24 @@
       return;
     }
 
-    renderDanhSachKhoangTT();
-
+    ttRenderDanhSachKhoang();
     if (canhBao.length > 0) {
       Swal.fire({
         icon: 'info',
         title: 'Đã thêm, nhưng có lưu ý',
-        html: 'Đã thêm <b>' + hoTen + '</b> vào <b>' + ngayDaThem.length + '</b> ngày.<br><br>' + canhBao.join('<br><br>'),
+        html: 'Đã thêm <b>' + escapeHtml(hoTen) + '</b> vào <b>' + ngayDaThem.length + '</b> ngày.<br><br>' + canhBao.join('<br><br>'),
         confirmButtonColor: '#1b8754',
         confirmButtonText: 'Đã hiểu'
       });
     }
 
-    // Xóa trắng ô nhập để nhập tiếp (giữ nguyên khoảng ngày để thêm người khác)
     document.getElementById('ttHoTen').value = '';
     document.getElementById('ttBoPhan').value = '';
     document.getElementById('ttLop').value = '';
     document.getElementById('ttHoTen').focus();
   }
 
-  // 10. Vẽ lại bảng danh sách của khoảng ngày đang chọn (hiện thêm cột Ngày khi khoảng > 1 ngày)
-  //     - Có thể lọc nhanh theo Họ và tên / Bộ phận / Lớp qua 3 ô lọc phía trên bảng.
-  //     - Bấm vào tiêu đề cột (Ngày / Họ và tên / Bộ phận / Lớp) để sắp xếp tăng/giảm dần.
-  //     - Chỉ hiển thị tối đa TT_SO_DONG_MOI_TRANG dòng/trang, có nút chuyển trang nếu nhiều hơn.
-  //     resetTrang: truyền true khi gọi từ việc gõ ô lọc, để tự động về trang 1.
-  function renderDanhSachKhoangTT(resetTrang) {
+  function ttRenderDanhSachKhoang(resetTrang) {
     var box = document.getElementById('ttDanhSachNgay');
     var filterRow = document.getElementById('ttFilterRow');
 
@@ -563,13 +468,9 @@
     if (filterRow) filterRow.style.display = 'flex';
 
     var coNhieuNgay = document.getElementById('ttTuNgay').value !== document.getElementById('ttDenNgay').value;
-
-    // Nếu khoảng chỉ có 1 ngày mà đang lỡ chọn sắp xếp theo cột "Ngày" (cột không hiển thị) -> về lại "Họ và tên"
     if (!coNhieuNgay && ttSapXepCot === 'ngay') ttSapXepCot = 'hoTen';
-
     if (resetTrang) ttTrangKhoangHienTai = 0;
 
-    // Đọc giá trị 3 ô lọc nhanh (không phân biệt hoa/thường)
     var elLocHoTen = document.getElementById('ttLocHoTen');
     var elLocBoPhan = document.getElementById('ttLocBoPhan');
     var elLocLop = document.getElementById('ttLocLop');
@@ -577,7 +478,6 @@
     var locBoPhan = elLocBoPhan ? elLocBoPhan.value.trim().toLowerCase() : '';
     var locLop = elLocLop ? elLocLop.value.trim().toLowerCase() : '';
 
-    // Gắn kèm chỉ số gốc (idxGoc) để nút "Xóa" luôn xóa đúng phần tử trong mảng gốc dù đã lọc/sắp xếp/phân trang
     var dsCoIdx = ttDanhSachNgayHienTai
       .map(function(item, idxGoc) { return { item: item, idxGoc: idxGoc }; })
       .filter(function(o) {
@@ -597,7 +497,6 @@
 
       var cmp = va < vb ? -1 : (va > vb ? 1 : 0);
       if (cmp === 0) {
-        // Đồng hạng -> sắp xếp phụ theo Ngày rồi Họ và tên để thứ tự luôn ổn định
         if (a.item.ngay !== b.item.ngay) cmp = a.item.ngay < b.item.ngay ? -1 : 1;
         else cmp = (a.item.hoTen || '').localeCompare(b.item.hoTen || '');
       }
@@ -630,69 +529,51 @@
       var item = o.item;
       var weekend = ttLaCuoiTuan(item.ngay);
       html += '<tr' + (weekend ? ' class="tt-row-weekend"' : '') + '>' +
-        (coNhieuNgay ? '<td class="tt-col-ngay">' + formatNgayHienThiTT(item.ngay) + '</td>' : '') +
-        '<td>' + item.hoTen + '</td>' +
-        '<td>' + (item.boPhan || '') + '</td>' +
-        '<td class="tt-col-lop">' + (item.lop || '') + '</td>' +
-        '<td><button type="button" class="tt-btn-remove" onclick="xoaDongTrongTrua(' + o.idxGoc + ')">Xóa</button></td>' +
+        (coNhieuNgay ? '<td class="tt-col-ngay">' + formatDateDMY(item.ngay) + '</td>' : '') +
+        '<td>' + escapeHtml(item.hoTen) + '</td>' +
+        '<td>' + escapeHtml(item.boPhan || '') + '</td>' +
+        '<td class="tt-col-lop">' + escapeHtml(item.lop || '') + '</td>' +
+        '<td><button type="button" class="tt-btn-remove" onclick="ttXoaDong(' + o.idxGoc + ')">Xóa</button></td>' +
         '</tr>';
     });
-
     html += '</tbody></table></div>';
 
     if (tongSoTrang > 1) {
       html += '<div class="tt-list-pagination">' +
-        '<button type="button" class="tt-page-btn"' + (ttTrangKhoangHienTai === 0 ? ' disabled' : '') +
-          ' onclick="doiTrangKhoangTT(-1)">‹ Trước</button>' +
+        '<button type="button" class="tt-page-btn"' + (ttTrangKhoangHienTai === 0 ? ' disabled' : '') + ' onclick="ttDoiTrangKhoang(-1)">‹ Trước</button>' +
         '<span class="tt-page-info">Trang ' + (ttTrangKhoangHienTai + 1) + '/' + tongSoTrang + ' (' + dsCoIdx.length + ' dòng)</span>' +
-        '<button type="button" class="tt-page-btn"' + (ttTrangKhoangHienTai === tongSoTrang - 1 ? ' disabled' : '') +
-          ' onclick="doiTrangKhoangTT(1)">Sau ›</button>' +
+        '<button type="button" class="tt-page-btn"' + (ttTrangKhoangHienTai === tongSoTrang - 1 ? ' disabled' : '') + ' onclick="ttDoiTrangKhoang(1)">Sau ›</button>' +
         '</div>';
     }
-
     box.innerHTML = html;
   }
 
-  // 10b. Bấm vào tiêu đề cột -> đổi cột sắp xếp (hoặc đảo chiều nếu bấm lại đúng cột đang sắp xếp)
   function ttDoiSapXepKhoang(cot) {
-    if (ttSapXepCot === cot) {
-      ttSapXepChieu = -ttSapXepChieu;
-    } else {
-      ttSapXepCot = cot;
-      ttSapXepChieu = 1;
-    }
-    ttTrangKhoangHienTai = 0; // về trang đầu mỗi khi đổi cách sắp xếp
-    renderDanhSachKhoangTT();
+    if (ttSapXepCot === cot) ttSapXepChieu = -ttSapXepChieu;
+    else { ttSapXepCot = cot; ttSapXepChieu = 1; }
+    ttTrangKhoangHienTai = 0;
+    ttRenderDanhSachKhoang();
   }
 
-  // 10c. Chuyển trang (lùi/tiến) của bảng danh sách khoảng ngày đang nhập
-  function doiTrangKhoangTT(delta) {
+  function ttDoiTrangKhoang(delta) {
     ttTrangKhoangHienTai += delta;
-    renderDanhSachKhoangTT();
+    ttRenderDanhSachKhoang();
   }
 
-  // 10d. Xóa trắng 3 ô lọc nhanh (gọi khi đổi khoảng ngày, tránh nhầm lẫn bộ lọc cũ với ngày mới)
-  function ttXoaTrangBoLocKhoang() {
-    var elLocHoTen = document.getElementById('ttLocHoTen');
-    var elLocBoPhan = document.getElementById('ttLocBoPhan');
-    var elLocLop = document.getElementById('ttLocLop');
-    if (elLocHoTen) elLocHoTen.value = '';
-    if (elLocBoPhan) elLocBoPhan.value = '';
-    if (elLocLop) elLocLop.value = '';
+  function ttXoaTrangBoLocKhoang_() {
+    ['ttLocHoTen', 'ttLocBoPhan', 'ttLocLop'].forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) el.value = '';
+    });
   }
 
-  // 11. Xóa 1 dòng khỏi danh sách của khoảng ngày (chỉ trên giao diện, cần bấm Lưu để áp dụng)
-  function xoaDongTrongTrua(idx) {
+  function ttXoaDong(idx) {
     var item = ttDanhSachNgayHienTai[idx];
     if (!item) return;
 
-    var tenHienThi = item.hoTen;
-    var lopHienThi = item.lop ? ' lớp ' + item.lop : '';
-    var ngayHienThi = formatNgayHienThiTT(item.ngay);
-
     Swal.fire({
       title: 'Xóa người trông trưa?',
-      text: 'Cô có chắc muốn xóa ' + tenHienThi + ' khỏi danh sách trông trưa' + lopHienThi + ' vào ngày ' + ngayHienThi + ' không?',
+      text: 'Cô có chắc muốn xóa ' + item.hoTen + ' khỏi danh sách trông trưa' + (item.lop ? ' lớp ' + item.lop : '') + ' vào ngày ' + formatDateDMY(item.ngay) + ' không?',
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#d33',
@@ -702,13 +583,12 @@
     }).then(function(result) {
       if (result.isConfirmed) {
         ttDanhSachNgayHienTai.splice(idx, 1);
-        renderDanhSachKhoangTT();
+        ttRenderDanhSachKhoang();
       }
     });
   }
 
-  // 12. Lưu toàn bộ danh sách của khoảng ngày đang chọn lên Sheet (ghi đè đúng khoảng đó)
-  function luuTrongTrua() {
+  function ttLuu() {
     var tuNgay = ttTuNgayDangXem || document.getElementById('ttTuNgay').value;
     var denNgay = ttDenNgayDangXem || document.getElementById('ttDenNgay').value;
     if (!tuNgay || !denNgay) {
@@ -720,123 +600,74 @@
     btn.disabled = true;
     btn.innerText = 'Đang lưu...';
 
-    var maNamHoc = maNamHocHienTai();
-
     google.script.run
       .withSuccessHandler(function(msg) {
         btn.disabled = false;
         btn.innerText = '💾 Lưu';
-        ttDanhSachNgayGoc = JSON.parse(JSON.stringify(ttDanhSachNgayHienTai)); // đánh dấu đã lưu, không còn thay đổi chưa lưu
-        taiDanhSachThangTT(); // cập nhật lại Danh sách trông trưa cả tháng sau khi lưu
-        Swal.fire({
-          icon: 'success', title: 'Thành công!', text: msg || 'Đã lưu danh sách trông trưa!',
-          confirmButtonColor: '#1b8754', confirmButtonText: 'Đồng ý'
-        });
+        ttDanhSachNgayGoc = JSON.parse(JSON.stringify(ttDanhSachNgayHienTai));
+        ttTaiDanhSachThang_();
+        Swal.fire({ icon: 'success', title: 'Thành công!', text: msg || 'Đã lưu danh sách trông trưa!', confirmButtonColor: '#1b8754', confirmButtonText: 'Đồng ý' });
       })
       .withFailureHandler(function(err) {
         btn.disabled = false;
         btn.innerText = '💾 Lưu';
         Swal.fire({ icon: 'error', title: 'Lỗi khi lưu!', text: err, confirmButtonColor: '#d33' });
       })
-      .luuTrongTruaTheoKhoangNgay(tuNgay, denNgay, maNamHoc, ttDanhSachNgayHienTai);
+      .ttLuuTheoKhoangNgay(tuNgay, denNgay, maNamHocHienTai(), ttDanhSachNgayHienTai);
   }
 
-  // 13. Xuất Excel bảng chấm công trông trưa cho cả THÁNG đang chọn
-  function xuatExcelTrongTrua() {
-    var thangVal = document.getElementById('ttThang').value; // yyyy-MM
+  function ttXuatExcel() {
+    var thangVal = document.getElementById('ttThang').value;
     if (!thangVal) {
       Swal.fire({ icon: 'warning', title: 'Nhắc nhở', text: 'Vui lòng chọn Tháng làm việc trước khi xuất Excel!', confirmButtonColor: '#f59e0b', confirmButtonText: 'Đã hiểu' });
       return;
     }
-
     var maNamHoc = maNamHocHienTai();
-
-    var newTab = window.open('about:blank', '_blank');
-    if (newTab) {
-      newTab.document.write(
-        '<!DOCTYPE html><html><head><title>Đang tải bảng chấm công...</title><meta charset="utf-8">' +
-        '<style>' +
-        '  body { font-family: Arial, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; background-color: #f4f6f9; }' +
-        '  .card { background: #fff; padding: 35px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); text-align: center; max-width: 420px; }' +
-        '  .spinner { border: 4px solid #ffe0b2; border-top: 4px solid #e65100; border-radius: 50%; width: 45px; height: 45px; animation: spin 0.9s linear infinite; margin: 0 auto 18px auto; }' +
-        '  @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }' +
-        '  h3 { color: #e65100; margin: 0 0 10px 0; font-size: 20px; }' +
-        '  p { color: #6c757d; font-size: 14px; margin: 0; line-height: 1.5; }' +
-        '  .btn { display: inline-block; margin-top: 15px; padding: 10px 20px; background: #e65100; color: #fff; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px; }' +
-        '</style></head><body>' +
-        '  <div class="card">' +
-        '    <div class="spinner" id="iconSpinner"></div>' +
-        '    <h3 id="txtTitle">⏳ Đang tạo bảng chấm công</h3>' +
-        '    <p id="txtDesc">Dữ liệu đang được tổng hợp theo tháng. Cô vui lòng đợi giây lát...</p>' +
-        '    <div id="btnContainer"></div>' +
-        '  </div>' +
-        '</body></html>'
-      );
-    }
-
-    google.script.run
-      .withSuccessHandler(function(res) {
-        if (res && res.success) {
-          if (newTab) {
-            newTab.document.getElementById('iconSpinner').style.display = 'none';
-            newTab.document.getElementById('txtTitle').innerText = "✅ Tải file thành công!";
-            newTab.document.getElementById('txtDesc').innerHTML = "File <b>" + res.fileName + "</b> đang tự động tải xuống thư mục Downloads.";
-            newTab.document.getElementById('btnContainer').innerHTML =
-              '<a href="' + res.downloadUrl + '" class="btn">Click vào đây nếu file chưa tải về</a>';
-            newTab.location.href = res.downloadUrl;
-          }
-
-          setTimeout(function() {
-            google.script.run.xoaSheetTam(res.tempSheetName, res.maNamHoc);
-          }, 12000);
-        } else {
-          if (newTab) newTab.close();
-          Swal.fire({ icon: 'error', title: 'Thất bại', text: 'Không thể tạo dữ liệu xuất file.', confirmButtonColor: '#d33' });
-        }
-      })
-      .withFailureHandler(function(err) {
-        if (newTab) newTab.close();
-        Swal.fire({ icon: 'error', title: 'Lỗi hệ thống!', text: err, confirmButtonColor: '#d33' });
-      })
-      .xuatFileTrongTruaChuan(thangVal, maNamHoc);
+    xuatFileQuaTabMoi({
+      tabTitle: 'Đang tải bảng chấm công...',
+      heading: '⏳ Đang tạo bảng chấm công',
+      description: 'Dữ liệu đang được tổng hợp theo tháng. Cô vui lòng đợi giây lát...',
+      accentColor: '#e65100',
+      spinnerTrackColor: '#ffe0b2',
+      invoke: function(onSuccess, onFailure) {
+        google.script.run
+          .withSuccessHandler(onSuccess)
+          .withFailureHandler(onFailure)
+          .ttXuatExcel(thangVal, maNamHoc);
+      }
+    });
   }
 
-  // ==================== NGÀY NGHỈ (không xếp trông trưa) ====================
-
-  // Chọn "Nghỉ từ ngày" -> tự đồng bộ "Đến ngày" nếu đang trống hoặc nhỏ hơn
   function ttNghiDongBoDen() {
     var tu = document.getElementById('ttNghiTu').value;
     var elDen = document.getElementById('ttNghiDen');
     if (tu && (!elDen.value || elDen.value < tu)) elDen.value = tu;
   }
 
-  // Áp dụng danh sách ngày nghỉ mới từ server: cập nhật map, vẽ lại danh sách, cập nhật ghi chú khoảng ngày
-  function ttApDungDsNgayNghi(ds) {
+  function ttApDungDsNgayNghi_(ds) {
     ttNgayNghi = {};
     (ds || []).forEach(function(o) { if (o && o.ngay) ttNgayNghi[o.ngay] = o.lyDo || ''; });
-    renderNgayNghiTT();
+    ttRenderNgayNghi_();
 
     var tu = document.getElementById('ttTuNgay').value;
     var den = document.getElementById('ttDenNgay').value;
-    if (ttKiemTraThuTuKhoangNgay(tu, den).hopLe) ttCapNhatGhiChuKhoangNgay(tu, den);
+    if (ttKiemTraThuTuKhoangNgay(tu, den).hopLe) ttCapNhatGhiChuKhoangNgay_(tu, den);
   }
 
-  // Tải toàn bộ ngày nghỉ của năm học đang chọn
-  function taiNgayNghiTT() {
+  function ttTaiNgayNghi_() {
     google.script.run
-      .withSuccessHandler(function(res) { ttApDungDsNgayNghi(res); })
+      .withSuccessHandler(function(res) { ttApDungDsNgayNghi_(res); })
       .withFailureHandler(function(err) { console.error('Lỗi tải ngày nghỉ Trông trưa: ', err); })
-      .layNgayNghiTrongTrua(maNamHocHienTai());
+      .ttLayNgayNghi(maNamHocHienTai());
   }
 
-  // Vẽ danh sách ngày nghỉ của THÁNG đang chọn
-  function renderNgayNghiTT() {
+  function ttRenderNgayNghi_() {
     var box = document.getElementById('ttDanhSachNghi');
     if (!box) return;
     var thangVal = document.getElementById('ttThang').value;
 
     var elThang = document.getElementById('ttNghiThangHienThi');
-    if (elThang) elThang.innerText = formatThangHienThiTT(thangVal);
+    if (elThang) elThang.innerText = formatMonthMY(thangVal);
 
     var dsThang = Object.keys(ttNgayNghi).filter(function(n) {
       return thangVal && n.substring(0, 7) === thangVal;
@@ -855,16 +686,14 @@
       var thu = tenThu[ttParseNgay(n).getDay()];
       var lyDo = ttNgayNghi[n];
       return '<div class="tt-holiday-item">' +
-        '<span class="tt-holiday-date">' + thu + ', ' + formatNgayHienThiTT(n) + '</span>' +
-        '<span class="tt-holiday-reason">' + (lyDo ? ttEscHtml(lyDo) : '') + '</span>' +
-        '<button type="button" class="tt-btn-remove" onclick="xoaNgayNghiTT(\'' + n + '\')">Xóa</button>' +
+        '<span class="tt-holiday-date">' + thu + ', ' + formatDateDMY(n) + '</span>' +
+        '<span class="tt-holiday-reason">' + (lyDo ? escapeHtml(lyDo) : '') + '</span>' +
+        '<button type="button" class="tt-btn-remove" onclick="ttXoaNgayNghi(\'' + n + '\')">Xóa</button>' +
         '</div>';
     }).join('');
   }
 
-  // Thêm ngày nghỉ (1 ngày hoặc 1 khoảng). Thứ 7/CN và ngày đã nghỉ sẽ tự bỏ qua.
-  // Lưu NGAY lên Sheet (không cần bấm nút Lưu), đồng thời xóa người đã xếp trông trưa vào các ngày đó.
-  function themNgayNghiTT() {
+  function ttThemNgayNghi() {
     var tu = document.getElementById('ttNghiTu').value;
     var den = document.getElementById('ttNghiDen').value;
     var lyDo = document.getElementById('ttNghiLyDo').value.trim();
@@ -884,13 +713,12 @@
     }
 
     var moTa = ngayMoi.length <= 6
-      ? ngayMoi.map(formatNgayHienThiTT).join(', ')
-      : formatNgayHienThiTT(ngayMoi[0]) + ' … ' + formatNgayHienThiTT(ngayMoi[ngayMoi.length - 1]);
+      ? ngayMoi.map(formatDateDMY).join(', ')
+      : formatDateDMY(ngayMoi[0]) + ' … ' + formatDateDMY(ngayMoi[ngayMoi.length - 1]);
 
     Swal.fire({
       title: 'Đặt ngày nghỉ?',
-      html: 'Sẽ đặt <b>' + ngayMoi.length + '</b> ngày nghỉ: ' + moTa + '.<br><br>' +
-            'Nếu các ngày này đã có người xếp trông trưa thì dữ liệu đó sẽ bị <b>xóa</b>.',
+      html: 'Sẽ đặt <b>' + ngayMoi.length + '</b> ngày nghỉ: ' + moTa + '.<br><br>Nếu các ngày này đã có người xếp trông trưa thì dữ liệu đó sẽ bị <b>xóa</b>.',
       icon: 'question',
       showCancelButton: true,
       confirmButtonColor: '#1a73e8',
@@ -912,36 +740,29 @@
             Swal.fire({ icon: 'error', title: 'Lỗi!', text: (res && res.message) || 'Không lưu được ngày nghỉ.', confirmButtonColor: '#d33' });
             return;
           }
-          ttApDungDsNgayNghi(res.dsNgayNghi);
-
-          // Bỏ các dòng đang hiển thị (chưa lưu hoặc đã lưu) thuộc ngày vừa đặt nghỉ
+          ttApDungDsNgayNghi_(res.dsNgayNghi);
           var boNgayNghi = function(it) { return !ttLaNgayNghi(it.ngay); };
           ttDanhSachNgayHienTai = ttDanhSachNgayHienTai.filter(boNgayNghi);
           ttDanhSachNgayGoc = ttDanhSachNgayGoc.filter(boNgayNghi);
-          renderDanhSachKhoangTT();
-          taiDanhSachThangTT();
+          ttRenderDanhSachKhoang();
+          ttTaiDanhSachThang_();
 
           document.getElementById('ttNghiLyDo').value = '';
-          Swal.fire({
-            icon: 'success', title: 'Đã đặt ngày nghỉ',
-            text: res.message || 'Đã lưu ngày nghỉ.',
-            confirmButtonColor: '#1a73e8', confirmButtonText: 'Đồng ý'
-          });
+          Swal.fire({ icon: 'success', title: 'Đã đặt ngày nghỉ', text: res.message || 'Đã lưu ngày nghỉ.', confirmButtonColor: '#1a73e8', confirmButtonText: 'Đồng ý' });
         })
         .withFailureHandler(function(err) {
           btn.disabled = false;
           btn.innerText = '➕ Thêm ngày nghỉ';
           Swal.fire({ icon: 'error', title: 'Lỗi!', text: err && err.message ? err.message : String(err), confirmButtonColor: '#d33' });
         })
-        .themNgayNghiTrongTrua(tu, den, lyDo, maNamHocHienTai());
+        .ttThemNgayNghi(tu, den, lyDo, maNamHocHienTai());
     });
   }
 
-  // Xóa 1 ngày nghỉ (ngày đó lại được phép xếp trông trưa bình thường)
-  function xoaNgayNghiTT(ngay) {
+  function ttXoaNgayNghi(ngay) {
     Swal.fire({
       title: 'Bỏ ngày nghỉ?',
-      text: 'Ngày ' + formatNgayHienThiTT(ngay) + ' sẽ không còn là ngày nghỉ và có thể xếp trông trưa trở lại.',
+      text: 'Ngày ' + formatDateDMY(ngay) + ' sẽ không còn là ngày nghỉ và có thể xếp trông trưa trở lại.',
       icon: 'warning',
       showCancelButton: true,
       confirmButtonColor: '#d33',
@@ -956,19 +777,16 @@
             Swal.fire({ icon: 'error', title: 'Lỗi!', text: (res && res.message) || 'Không xóa được ngày nghỉ.', confirmButtonColor: '#d33' });
             return;
           }
-          ttApDungDsNgayNghi(res.dsNgayNghi);
+          ttApDungDsNgayNghi_(res.dsNgayNghi);
         })
         .withFailureHandler(function(err) {
           Swal.fire({ icon: 'error', title: 'Lỗi!', text: err && err.message ? err.message : String(err), confirmButtonColor: '#d33' });
         })
-        .xoaNgayNghiTrongTrua(ngay, maNamHocHienTai());
+        .ttXoaNgayNghi(ngay, maNamHocHienTai());
     });
   }
 
-  // ==================== THỐNG KÊ: BẢNG CHẤM CÔNG CẢ THÁNG ====================
-  var ttTkDuLieu = []; // [{ngay, ngayHienThi, danhSach:[{hoTen, boPhan, lop}]}] của tháng đang xem ở tab Thống kê
-
-  function taiThongKeTT() {
+  function ttTaiThongKe() {
     var thang = document.getElementById('ttTkThang').value;
     var box = document.getElementById('ttTkBang');
     if (!thang) {
@@ -980,19 +798,19 @@
 
     google.script.run
       .withSuccessHandler(function(res) {
-        if (document.getElementById('ttTkThang').value !== thang) return; // đã đổi sang tháng khác trong lúc chờ
+        if (document.getElementById('ttTkThang').value !== thang) return;
         ttTkDuLieu = res || [];
-        renderThongKeTT();
+        ttRenderThongKe_();
       })
-      .withFailureHandler(function(err) {
+      .withFailureHandler(function() {
         if (document.getElementById('ttTkThang').value !== thang) return;
         ttTkDuLieu = [];
-        renderThongKeTT();
+        ttRenderThongKe_();
       })
-      .layTrongTruaTheoThang(thang, maNamHocHienTai());
+      .ttLayTheoThang(thang, maNamHocHienTai());
   }
 
-  function renderThongKeTT() {
+  function ttRenderThongKe_() {
     var box = document.getElementById('ttTkBang');
     var tomTat = document.getElementById('ttTkTomTat');
     var thang = document.getElementById('ttTkThang').value;
@@ -1003,7 +821,6 @@
     var soNgayTrongThang = new Date(nam, thangSo, 0).getDate();
     var tenThu = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
-    // Cột = các ngày Thứ 2 - Thứ 6 của tháng (T7/CN không tổ chức nên không hiển thị)
     var cot = [];
     for (var d = 1; d <= soNgayTrongThang; d++) {
       var ngay = thang + '-' + (d < 10 ? '0' + d : '' + d);
@@ -1011,7 +828,6 @@
       cot.push({ ngay: ngay, so: d, thu: tenThu[ttParseNgay(ngay).getDay()], nghi: ttLaNgayNghi(ngay) });
     }
 
-    // Gom theo người: key = tên (không phân biệt hoa/thường) -> {hoTen, boPhan, o: {ngay: [lop, ...]}}
     var mapNguoi = {};
     ttTkDuLieu.forEach(function(ngayObj) {
       (ngayObj.danhSach || []).forEach(function(it) {
@@ -1024,7 +840,6 @@
       });
     });
 
-    // Thứ tự người: theo danh sách nhân sự (nếu có), còn lại theo tên
     var thuTuGV = {};
     ttDanhSachGV.forEach(function(gv, i) { thuTuGV[(gv.hoTen || '').trim().toLowerCase()] = i; });
     var dsNguoi = Object.keys(mapNguoi).map(function(k) { return mapNguoi[k]; });
@@ -1039,11 +854,10 @@
 
     if (dsNguoi.length === 0) {
       tomTat.innerHTML = '';
-      box.innerHTML = '<div class="tt-empty">Tháng ' + formatThangHienThiTT(thang) + ' chưa có dữ liệu trông trưa.</div>';
+      box.innerHTML = '<div class="tt-empty">Tháng ' + formatMonthMY(thang) + ' chưa có dữ liệu trông trưa.</div>';
       return;
     }
 
-    // Tổng số buổi mỗi người & số người mỗi ngày
     var demNguoiMoiNgay = {};
     var tongLuot = 0;
     dsNguoi.forEach(function(n) {
@@ -1054,25 +868,18 @@
         demNguoiMoiNgay[ngay] = (demNguoiMoiNgay[ngay] || 0) + 1;
       });
     });
-    var soNgayCoNguoi = Object.keys(demNguoiMoiNgay).length;
 
     tomTat.innerHTML =
       '<span class="tt-tk-chip">👥 ' + dsNguoi.length + ' người</span>' +
-      '<span class="tt-tk-chip">📅 ' + soNgayCoNguoi + ' ngày có trông trưa</span>' +
+      '<span class="tt-tk-chip">📅 ' + Object.keys(demNguoiMoiNgay).length + ' ngày có trông trưa</span>' +
       '<span class="tt-tk-chip">🧮 ' + tongLuot + ' lượt trông</span>';
 
-    // --- Dựng bảng ---
     var html = '<div class="tt-tk-wrap"><table class="tt-tk-table"><thead>';
-
-    // Hàng 1: Thứ
     html += '<tr><th class="tt-tk-c1" rowspan="2">TT</th><th class="tt-tk-c2" rowspan="2">Họ và tên</th><th rowspan="2">Bộ phận</th>';
     cot.forEach(function(c) {
-      html += '<th class="' + (c.nghi ? 'tt-tk-nghi' : '') + '"' + (c.nghi ? ' title="' + ttEscHtml(ttNgayNghi[c.ngay] || 'Ngày nghỉ') + '"' : '') + '>' + c.thu + '</th>';
+      html += '<th class="' + (c.nghi ? 'tt-tk-nghi' : '') + '"' + (c.nghi ? ' title="' + escapeHtml(ttNgayNghi[c.ngay] || 'Ngày nghỉ') + '"' : '') + '>' + c.thu + '</th>';
     });
-    html += '<th rowspan="2">Số buổi</th></tr>';
-
-    // Hàng 2: Ngày
-    html += '<tr class="tt-tk-r2">';
+    html += '<th rowspan="2">Số buổi</th></tr><tr class="tt-tk-r2">';
     cot.forEach(function(c) {
       html += '<th class="' + (c.nghi ? 'tt-tk-nghi' : '') + '">' + c.so + '</th>';
     });
@@ -1080,11 +887,11 @@
 
     dsNguoi.forEach(function(n, i) {
       html += '<tr><td class="tt-tk-c1">' + (i + 1) + '</td>' +
-        '<td class="tt-tk-c2">' + ttEscHtml(n.hoTen) + '</td>' +
-        '<td class="tt-tk-bp">' + ttEscHtml(n.boPhan) + '</td>';
+        '<td class="tt-tk-c2">' + escapeHtml(n.hoTen) + '</td>' +
+        '<td class="tt-tk-bp">' + escapeHtml(n.boPhan) + '</td>';
       cot.forEach(function(c) {
         var lops = n.o[c.ngay];
-        if (lops) html += '<td class="tt-tk-co' + (c.nghi ? ' tt-tk-nghi' : '') + '">' + ttEscHtml(lops.join(', ')) + '</td>';
+        if (lops) html += '<td class="tt-tk-co' + (c.nghi ? ' tt-tk-nghi' : '') + '">' + escapeHtml(lops.join(', ')) + '</td>';
         else html += '<td class="' + (c.nghi ? 'tt-tk-nghi' : '') + '"></td>';
       });
       html += '<td class="tt-tk-tong">' + n.soBuoi + '</td></tr>';
@@ -1097,19 +904,15 @@
     });
     html += '<td>' + tongLuot + '</td></tr></tfoot></table></div>';
 
-    // Ghi chú ngày nghỉ của tháng
     var dsNghi = Object.keys(ttNgayNghi).filter(function(n) { return n.substring(0, 7) === thang; }).sort();
     if (dsNghi.length > 0) {
       html += '<div class="tt-tk-note">🏖️ <b>Ngày nghỉ:</b> ' + dsNghi.map(function(n) {
         var pp = n.split('-');
         var lyDo = ttNgayNghi[n];
-        return parseInt(pp[2], 10) + '/' + parseInt(pp[1], 10) + (lyDo ? ' (' + ttEscHtml(lyDo) + ')' : '');
+        return parseInt(pp[2], 10) + '/' + parseInt(pp[1], 10) + (lyDo ? ' (' + escapeHtml(lyDo) + ')' : '');
       }).join(', ') + '</div>';
     }
 
     box.innerHTML = html;
   }
-
-  // Khởi động module khi trang được nhúng vào DOM
-  taiDanhSachGVTrongTrua();
 </script>

@@ -1,0 +1,421 @@
+<script>
+  var bcCurrentData = [];
+  var bcCurrentPage = 1;
+  var BC_PAGE_SIZE = 10;
+
+  (function bcKhoiTaoMacDinh() {
+    var today = new Date();
+    var firstDay = new Date(today.getFullYear(), today.getMonth(), 1);
+    var strToday = formatDateYMD(today);
+    var strFirstDay = formatDateYMD(firstDay);
+
+    document.getElementById('ngay').value = strToday;
+    document.getElementById('filterTuNgay').value = strFirstDay;
+    document.getElementById('filterDenNgay').value = strToday;
+    document.getElementById('tkTuNgay').value = strFirstDay;
+    document.getElementById('tkDenNgay').value = strToday;
+  })();
+
+  function bcKhoiTao() {
+    bcTaiDanhSachLop();
+  }
+
+  function bcChuyenTab(tabName) {
+    document.getElementById('tab-nhap').classList.remove('active');
+    document.getElementById('tab-tracuu').classList.remove('active');
+    document.getElementById('tab-thongke').classList.remove('active');
+
+    var navs = document.querySelectorAll('.nav-item');
+    navs.forEach(function(n) { n.classList.remove('active'); });
+
+    if (tabName === 'nhap') {
+      document.getElementById('tab-nhap').classList.add('active');
+      navs[0].classList.add('active');
+    } else if (tabName === 'tracuu') {
+      document.getElementById('tab-tracuu').classList.add('active');
+      navs[1].classList.add('active');
+      bcTraCuuData();
+    } else if (tabName === 'thongke') {
+      document.getElementById('tab-thongke').classList.add('active');
+      navs[2].classList.add('active');
+      bcTaiThongKe();
+    }
+  }
+
+  function bcToggleChip(el) {
+    el.classList.toggle('selected');
+  }
+
+  function bcLayChipsDaChon(field) {
+    var group = document.querySelector('.chips-group[data-field="' + field + '"]');
+    if (!group) return [];
+    var result = [];
+    group.querySelectorAll('.chip.selected').forEach(function(c) {
+      result.push(c.innerText.trim());
+    });
+    return result;
+  }
+
+  function bcTaiDanhSachLop() {
+    var maNamHoc = maNamHocHienTai();
+
+    google.script.run.withSuccessHandler(function(dsLop) {
+      var selectNhap = document.getElementById('lop');
+      var selectFilter = document.getElementById('filterLop');
+
+      if (!dsLop || dsLop.length === 0) {
+        selectNhap.innerHTML = '<option value="">Chưa lấy được lớp (Kiểm tra lại tab DSGV)</option>';
+        return;
+      }
+
+      selectNhap.innerHTML = '<option value="">Chọn lớp</option>';
+      selectFilter.innerHTML = '<option value="Tất cả lớp">Tất cả lớp</option>';
+
+      dsLop.forEach(function(lop) {
+        var safeLop = escapeHtml(lop);
+        selectNhap.innerHTML += '<option value="' + safeLop + '">' + safeLop + '</option>';
+        selectFilter.innerHTML += '<option value="' + safeLop + '">' + safeLop + '</option>';
+      });
+    }).withFailureHandler(function() {
+      document.getElementById('lop').innerHTML = '<option value="">Lỗi kết nối server</option>';
+    }).layDanhSachLop(maNamHoc);
+
+    bcTaiDanhMucLoi();
+  }
+
+  function bcTaiDanhMucLoi() {
+    google.script.run.withSuccessHandler(function(danhMuc) {
+      if (!danhMuc) return;
+      Object.keys(danhMuc).forEach(function(field) {
+        var group = document.querySelector('.chips-group[data-field="' + field + '"]');
+        if (!group) return;
+        group.innerHTML = '';
+        if (danhMuc[field] && danhMuc[field].length > 0) {
+          danhMuc[field].forEach(function(loi) {
+            group.innerHTML += '<div class="chip" onclick="bcToggleChip(this)">' + escapeHtml(loi) + '</div>';
+          });
+        } else {
+          group.innerHTML = '<span style="font-size:12px; color:#999;">Không có danh mục</span>';
+        }
+      });
+    }).bcLayDanhMucLoi(maNamHocHienTai());
+  }
+
+  function bcResetForm() {
+    document.querySelectorAll('.chip.selected').forEach(function(c) { c.classList.remove('selected'); });
+    document.querySelectorAll('#tab-nhap textarea').forEach(function(t) { t.value = ''; });
+    document.getElementById('lop').value = '';
+  }
+
+  function bcLuuBaoCao() {
+    var btn = document.getElementById('btnSubmit');
+    var lop = document.getElementById('lop').value;
+
+    if (!lop) {
+      Swal.fire({
+        icon: 'warning',
+        title: 'Nhắc nhở',
+        text: 'Vui lòng chọn Lớp trước khi lưu!',
+        confirmButtonColor: '#f59e0b',
+        confirmButtonText: 'Đã hiểu'
+      });
+      return;
+    }
+
+    btn.disabled = true;
+    btn.style.opacity = '0.6';
+    btn.style.cursor = 'not-allowed';
+    btn.innerText = '⏳ Đang lưu báo cáo...';
+
+    function moKhoaNut() {
+      btn.disabled = false;
+      btn.style.opacity = '1';
+      btn.style.cursor = 'pointer';
+      btn.innerText = 'Lưu báo cáo';
+    }
+
+    var data = {
+      maNamHoc: maNamHocHienTai(),
+      ngay: document.getElementById('ngay').value,
+      lop: lop,
+      viPhamGioAn: bcLayChipsDaChon('viPhamGioAn'), ghichuGioAn: document.getElementById('ghichuGioAn').value,
+      viPhamGioNgu: bcLayChipsDaChon('viPhamGioNgu'), ghichuGioNgu: document.getElementById('ghichuGioNgu').value,
+      viPhamBaoCom: bcLayChipsDaChon('viPhamBaoCom'), ghichuBaoCom: document.getElementById('ghichuBaoCom').value,
+      ghichuPhoiHop: document.getElementById('ghichuPhoiHop').value,
+      viPhamVeSinh: bcLayChipsDaChon('viPhamVeSinh'), ghichuVeSinh: document.getElementById('ghichuVeSinh').value,
+      viPhamBanThan: bcLayChipsDaChon('viPhamBanThan'), ghichuBanThan: document.getElementById('ghichuBanThan').value,
+      viPhamVanHoa: bcLayChipsDaChon('viPhamVanHoa'), ghichuVanHoa: document.getElementById('ghichuVanHoa').value
+    };
+
+    google.script.run
+      .withSuccessHandler(function(res) {
+        Swal.fire({
+          icon: 'success',
+          title: 'Thành công!',
+          text: res || 'Gửi báo cáo thành công!',
+          confirmButtonColor: '#2e7d32',
+          confirmButtonText: 'Đồng ý'
+        });
+        bcResetForm();
+        moKhoaNut();
+      })
+      .withFailureHandler(function(err) {
+        Swal.fire({
+          icon: 'error',
+          title: 'Lỗi gửi báo cáo!',
+          text: err,
+          confirmButtonColor: '#d33',
+          confirmButtonText: 'Đóng'
+        });
+        moKhoaNut();
+      })
+      .bcLuuBaoCao(data);
+  }
+
+  function bcLayBoLoc() {
+    return {
+      maNamHoc: maNamHocHienTai(),
+      tuNgay: document.getElementById('filterTuNgay').value,
+      denNgay: document.getElementById('filterDenNgay').value,
+      lop: document.getElementById('filterLop').value
+    };
+  }
+
+  function bcLoadingHTML(text) {
+    return '<div class="loading-overlay"><div class="spinner"></div><span>' +
+      escapeHtml(text || 'Đang tải dữ liệu...') + '</span></div>';
+  }
+
+  function bcTraCuuData() {
+    var tuNgay = document.getElementById('filterTuNgay').value;
+    var denNgay = document.getElementById('filterDenNgay').value;
+    var listContainer = document.getElementById('listBaoCao');
+    var paginationBox = document.getElementById('paginationBox');
+
+    if (!tuNgay || !denNgay) {
+      listContainer.innerHTML = '<div style="text-align:center; padding:20px; color:#e65100; font-weight:500;">⚠️ Vui lòng chọn đầy đủ "Từ ngày" và "Đến ngày" để xem danh sách báo cáo.</div>';
+      document.getElementById('countText').innerText = '0 báo cáo';
+      if (paginationBox) paginationBox.style.display = 'none';
+      return;
+    }
+
+    listContainer.innerHTML = bcLoadingHTML('Đang lấy danh sách báo cáo...');
+    google.script.run.withSuccessHandler(function(data) {
+      bcCurrentData = data || [];
+      bcCurrentPage = 1;
+      bcRenderTrang();
+    }).bcLayDanhSach(bcLayBoLoc());
+  }
+
+  function bcRenderTrang() {
+    var listContainer = document.getElementById('listBaoCao');
+    var countElem = document.getElementById('countText');
+    var pageInfo = document.getElementById('pageInfo');
+    var btnPrev = document.getElementById('btnPrevPage');
+    var btnNext = document.getElementById('btnNextPage');
+    var paginationBox = document.getElementById('paginationBox');
+
+    var total = bcCurrentData.length;
+    if (countElem) countElem.innerText = total + ' báo cáo';
+
+    if (total === 0) {
+      listContainer.innerHTML = '<div style="text-align:center; padding:20px; color:#888;">Không tìm thấy báo cáo nào trong khoảng thời gian này.</div>';
+      if (paginationBox) paginationBox.style.display = 'none';
+      return;
+    }
+
+    if (paginationBox) paginationBox.style.display = 'flex';
+    var totalPages = Math.ceil(total / BC_PAGE_SIZE);
+    if (bcCurrentPage > totalPages) bcCurrentPage = totalPages;
+    if (bcCurrentPage < 1) bcCurrentPage = 1;
+
+    var start = (bcCurrentPage - 1) * BC_PAGE_SIZE;
+    var pageItems = bcCurrentData.slice(start, Math.min(start + BC_PAGE_SIZE, total));
+    var maNamHocLucRender = maNamHocHienTai();
+
+    var html = '';
+    pageItems.forEach(function(item, index) {
+      var globalIndex = start + index;
+      window['rawZalo_' + globalIndex] = item.rawTextZalo;
+
+      html += '<div class="card">' +
+        '<div class="card-header"><span>Lớp ' + escapeHtml(item.lop || 'N/A') + '</span><span class="card-date">' + escapeHtml(item.ngay) + '</span></div>' +
+        '<div class="card-body">' + item.noiDung + '</div>' +
+        '<div style="display: flex; gap: 8px; margin-top: 8px;">' +
+          '<button class="btn-zalo" style="margin-top:0; flex: 1;" onclick="bcGuiZalo(' + globalIndex + ')">📲 Sao chép gửi Zalo</button>' +
+          '<button class="btn-action btn-delete" onclick="bcXoaTrucTiep(' + item.rowIndex + ', \'' + escapeHtml(maNamHocLucRender) + '\')">🗑️ Xóa</button>' +
+        '</div>' +
+      '</div>';
+    });
+
+    listContainer.innerHTML = html;
+    if (pageInfo) pageInfo.innerText = 'Trang ' + bcCurrentPage + ' / ' + totalPages;
+    if (btnPrev) btnPrev.disabled = (bcCurrentPage === 1);
+    if (btnNext) btnNext.disabled = (bcCurrentPage === totalPages);
+  }
+
+  function bcDoiTrang(step) {
+    bcCurrentPage += step;
+    bcRenderTrang();
+    document.getElementById('tab-tracuu').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  function bcXoaTrucTiep(rowIndex, maNamHoc) {
+    Swal.fire({
+      title: 'Xác nhận xóa?',
+      text: 'Bạn có chắc chắn muốn xóa báo cáo này không? Hành động này không thể hoàn tác.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#d33',
+      cancelButtonColor: '#6e7881',
+      confirmButtonText: 'Đồng ý xóa',
+      cancelButtonText: 'Hủy'
+    }).then(function(result) {
+      if (!result.isConfirmed) return;
+      var listContainer = document.getElementById('listBaoCao');
+      if (listContainer) {
+        listContainer.style.opacity = '0.5';
+        listContainer.style.pointerEvents = 'none';
+      }
+
+      function khoiPhuc() {
+        if (listContainer) {
+          listContainer.style.opacity = '1';
+          listContainer.style.pointerEvents = 'auto';
+        }
+      }
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          Swal.fire({
+            icon: 'success',
+            title: 'Thành công!',
+            text: res || 'Xóa báo cáo thành công!',
+            confirmButtonColor: '#2e7d32',
+            confirmButtonText: 'Đồng ý'
+          });
+          khoiPhuc();
+          bcTraCuuData();
+        })
+        .withFailureHandler(function(err) {
+          Swal.fire({ icon: 'error', title: 'Lỗi khi xóa!', text: err, confirmButtonColor: '#d33', confirmButtonText: 'Đóng' });
+          khoiPhuc();
+        })
+        .bcXoaMot(rowIndex, maNamHoc || maNamHocHienTai());
+    });
+  }
+
+  function bcGuiZalo(idx) {
+    var text = window['rawZalo_' + idx];
+    navigator.clipboard.writeText(text).then(function() {
+      Swal.fire({
+        icon: 'success',
+        title: 'Đã sao chép!',
+        text: 'Đã sao chép nội dung báo cáo! Hệ thống sẽ mở Zalo, cô chỉ cần bấm Dán (Ctrl + V) để gửi nhé.',
+        confirmButtonColor: '#2e7d32',
+        confirmButtonText: 'Đồng ý'
+      });
+      window.open('https://zalo.me', '_blank');
+    });
+  }
+
+  function bcTaiThongKe() {
+    var tuNgay = document.getElementById('tkTuNgay').value;
+    var denNgay = document.getElementById('tkDenNgay').value;
+    var boxLoi = document.getElementById('boxTopLoi');
+    var boxLop = document.getElementById('boxTopLop');
+    var boxLopIt = document.getElementById('boxTopLopItNhat');
+
+    if (!tuNgay || !denNgay) {
+      var warn = '<span style="color:#e65100;">⚠️ Vui lòng chọn Từ ngày và Đến ngày.</span>';
+      boxLoi.innerHTML = warn;
+      boxLop.innerHTML = warn;
+      boxLopIt.innerHTML = warn;
+      return;
+    }
+
+    boxLoi.innerHTML = bcLoadingHTML('Đang tổng hợp lỗi...');
+    boxLop.innerHTML = bcLoadingHTML('Đang tính toán...');
+    boxLopIt.innerHTML = bcLoadingHTML('Đang tính toán...');
+
+    google.script.run.withSuccessHandler(function(res) {
+      if (!res) return;
+
+      function renderStatList(items, prefix, colorStyle) {
+        if (!items || items.length === 0) return 'Không có dữ liệu trong khoảng thời gian này';
+        return items.map(function(i) {
+          var styleAttr = colorStyle ? ' style="color:' + colorStyle + ';"' : '';
+          return '<div class="stat-item"><span>' + prefix + escapeHtml(i.name) + '</span><b' + styleAttr + '>' + i.count + ' lần</b></div>';
+        }).join('');
+      }
+
+      boxLoi.innerHTML = renderStatList(res.topLoi, '', '');
+      boxLop.innerHTML = renderStatList(res.topLop, 'Lớp ', '#c62828');
+      boxLopIt.innerHTML = renderStatList(res.topLopItNhat, 'Lớp ', '#2e7d32');
+    }).bcLayThongKe({ tuNgay: tuNgay, denNgay: denNgay, maNamHoc: maNamHocHienTai() });
+  }
+
+  function bcTaiFile(dinhDang) {
+    var filter = bcLayBoLoc();
+    var tenLoai = dinhDang === 'pdf' ? 'PDF' : 'Excel (.xlsx)';
+    xuatFileQuaTabMoi({
+      tabTitle: 'Đang tải báo cáo...',
+      heading: '⏳ Đang tạo file ' + tenLoai,
+      description: 'Dữ liệu đang được căn chỉnh độ rộng cột và định dạng. Cô vui lòng đợi giây lát...',
+      accentColor: '#198754',
+      spinnerTrackColor: '#e9ecef',
+      invoke: function(onSuccess, onFailure) {
+        google.script.run
+          .withSuccessHandler(onSuccess)
+          .withFailureHandler(onFailure)
+          .bcXuatFile(filter, dinhDang);
+      }
+    });
+  }
+
+  function bcXoaTheoBoLoc() {
+    Swal.fire({
+      title: '⚠️ CẢNH BÁO NGUY HIỂM!',
+      html: 'Hành động này sẽ <b>XÓA TOÀN BỘ</b> các báo cáo đang hiển thị theo bộ lọc tìm kiếm hiện tại!<br>Dữ liệu đã xóa <b>KHÔNG THỂ KHÔI PHỤC LAI</b>.<br><br>Nếu chắc chắn muốn xóa, cô vui lòng gõ chữ <b>DONGYXOA</b> vào ô bên dưới:',
+      input: 'text',
+      inputPlaceholder: 'Gõ DONGYXOA vào đây...',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#d33',
+      cancelButtonColor: '#6e7881',
+      confirmButtonText: 'Xác nhận',
+      cancelButtonText: 'Hủy bỏ'
+    }).then(function(result) {
+      if (!result.isConfirmed) return;
+      if ((result.value || '').trim().toUpperCase() !== 'DONGYXOA') {
+        Swal.fire({
+          icon: 'error',
+          title: 'Xác nhận sai',
+          text: 'Chữ xác nhận không đúng! Thao tác xóa đã được hủy bỏ an toàn.',
+          confirmButtonColor: '#d33',
+          confirmButtonText: 'Đóng'
+        });
+        return;
+      }
+
+      Swal.fire({
+        title: '❗️ XÁC NHẬN LẦN CUỐI',
+        text: 'Bấm "Đồng ý xóa" để tiến hành XÓA VĨNH VIỄN các báo cáo này!',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d33',
+        cancelButtonColor: '#6e7881',
+        confirmButtonText: 'Đồng ý xóa',
+        cancelButtonText: 'Hủy'
+      }).then(function(confirmFinal) {
+        if (!confirmFinal.isConfirmed) return;
+        google.script.run
+          .withSuccessHandler(function(msg) {
+            Swal.fire({ icon: 'info', title: 'Thông báo', text: msg, confirmButtonColor: '#1b8754', confirmButtonText: 'Đồng ý' });
+            bcTraCuuData();
+          })
+          .bcXoaTheoBoLoc(bcLayBoLoc());
+      });
+    });
+  }
+</script>

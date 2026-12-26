@@ -1,0 +1,77 @@
+<?!= include('kpi_CSS'); ?>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/expr-eval/2.0.2/bundle.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+<div class="kpi-wrap" style="max-width:600px;margin:0 auto">
+  <h2>Đánh giá KPI nhân viên</h2>
+  <div class="kpi-tabs">
+    <button class="kpi-tab kpi-tab-on" id="kpiTabBtnNhap" onclick="kpiChonTab('nhap')">📋 Nhập</button>
+    <button class="kpi-tab" id="kpiTabBtnXuat" onclick="kpiChonTab('xuat')">📤 Xuất</button>
+    <button class="kpi-tab" id="kpiTabBtnTk" onclick="kpiChonTab('tk')">📊 Thống kê</button>
+  </div>
+
+  <div id="kpiTabNhap">
+    <div class="kpi-card">
+      <label>Nhân viên</label>
+      <select id="kpiNV" onchange="kpiChonNV()"></select>
+      <label>Kỳ đánh giá</label>
+      <select id="kpiKy" onchange="kpiDoiKy()"></select>
+      <div id="kpiChucVu" class="kpi-muted" style="margin-top:8px"></div>
+    </div>
+
+    <div id="kpiTong" class="kpi-card" style="display:none"></div>
+    <button id="kpiLuuBtn" class="kpi-luu" style="display:none" onclick="kpiLuu()">Lưu KPI</button>
+    <div id="kpiNoiDung"></div>
+  </div>
+
+  <div id="kpiTabXuat" style="display:none">
+    <div class="kpi-card">
+      <label>Chức vụ</label>
+      <select id="kpiXuatCV">
+        <option value="Nhân viên">Nhân viên</option>
+        <option value="Nhóm trưởng">Nhóm trưởng</option>
+        <option value="Tổ trưởng">Tổ trưởng</option>
+      </select>
+      <label>Kỳ đánh giá</label>
+      <select id="kpiXuatKy"></select>
+      <button id="kpiXuatBtn" class="kpi-luu" style="margin-top:14px" onclick="kpiXuatTatCa()">Xuất zip</button>
+      <div id="kpiXuatTrangThai" class="kpi-muted" style="margin-top:10px"></div>
+    </div>
+
+    <div class="kpi-card" style="margin-top:14px">
+      <h3>Xuất excel theo khối (Nhân viên)</h3>
+      <label>Khối</label>
+      <select id="kpiKhoi">
+        <option value="1">Khối 1</option>
+        <option value="2">Khối 2</option>
+        <option value="3">Khối 3</option>
+        <option value="4">Khối 4</option>
+        <option value="5">Khối 5</option>
+      </select>
+      <div class="kpi-muted" style="margin-top:6px">Dùng kỳ đánh giá đang chọn ở trên.</div>
+      <button id="kpiKhoiBtn" class="kpi-luu" style="margin-top:14px" onclick="kpiXuatKhoi()">Xuất excel theo khối</button>
+      <div id="kpiKhoiTrangThai" class="kpi-muted" style="margin-top:10px"></div>
+    </div>
+
+    <div class="kpi-card" style="margin-top:14px">
+      <h3>Xuất bảng tổng hợp (cả 3 chức vụ)</h3>
+      <div class="kpi-muted">Điền điểm vào mẫu KPI_Final theo kỳ đang chọn ở trên.</div>
+      <button id="kpiFinalBtn" class="kpi-luu" style="margin-top:14px" onclick="kpiXuatFinal()">Xuất bảng tổng hợp</button>
+      <div id="kpiFinalTrangThai" class="kpi-muted" style="margin-top:10px"></div>
+    </div>
+  </div>
+
+  <div id="kpiTabThongKe" style="display:none">
+    <div class="kpi-card">
+      <label>Từ kỳ</label>
+      <select id="kpiTkTu"></select>
+      <label>Đến kỳ</label>
+      <select id="kpiTkDen"></select>
+      <button class="kpi-luu" style="margin-top:14px" onclick="kpiXemThongKe()">Xem thống kê</button>
+      <button class="kpi-btn" style="margin-top:10px" onclick="kpiTinhLaiKy()">Tính lại điểm kỳ "Đến kỳ"</button>
+      <div id="kpiTkKetQua" style="margin-top:14px"></div>
+    </div>
+  </div>
+</div>
+
+<?!= include('kpi_JS'); ?>

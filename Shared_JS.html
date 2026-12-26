@@ -1,0 +1,151 @@
+<script>
+  /* ==========================================================================
+     SHARED CLIENT UTILITIES: Hàm dùng chung cho toàn bộ các module UI
+     ========================================================================== */
+
+  function maNamHocHienTai() {
+    var el = document.getElementById('globalSelectNamHoc');
+    return el ? el.value : '2627';
+  }
+
+  function boDauTiengViet(str) {
+    if (!str) return '';
+    return str.toString()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/g, 'd').replace(/Đ/g, 'D')
+      .toLowerCase();
+  }
+
+  function escapeHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+
+  function formatDateYMD(date) {
+    var d = new Date(date);
+    var m = '' + (d.getMonth() + 1);
+    var day = '' + d.getDate();
+    if (m.length < 2) m = '0' + m;
+    if (day.length < 2) day = '0' + day;
+    return [d.getFullYear(), m, day].join('-');
+  }
+
+  function formatMonthYM(date) {
+    var d = new Date(date);
+    var m = '' + (d.getMonth() + 1);
+    if (m.length < 2) m = '0' + m;
+    return d.getFullYear() + '-' + m;
+  }
+
+  function formatDateDMY(ngayStr) {
+    var p = (ngayStr || '').split('-');
+    return p.length === 3 ? (p[2] + '/' + p[1] + '/' + p[0]) : ngayStr;
+  }
+
+  function formatMonthMY(thangStr) {
+    var p = (thangStr || '').split('-');
+    return p.length === 2 ? (p[1] + '/' + p[0]) : thangStr;
+  }
+
+  function thongBaoToast(icon, title) {
+    Swal.fire({
+      icon: icon,
+      title: title,
+      toast: true,
+      position: 'top-end',
+      showConfirmButton: false,
+      timer: 2000,
+      timerProgressBar: true
+    });
+  }
+
+  function taiFileBase64(base64, tenFile, mimeType) {
+    var bin = atob(base64);
+    var arr = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+    var blob = new Blob([arr], {
+      type: mimeType || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+    });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = tenFile;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  /**
+   * Mở tab chờ, gọi server tạo link xuất Excel/PDF, kích hoạt tải về và dọn sheet tạm (nếu có).
+   * opts = { tabTitle, heading, description, accentColor, spinnerTrackColor, invoke(onSuccess, onFailure) }
+   */
+  function xuatFileQuaTabMoi(opts) {
+    var color = opts.accentColor || '#198754';
+    var track = opts.spinnerTrackColor || '#e9ecef';
+    var newTab = window.open('about:blank', '_blank');
+
+    if (newTab) {
+      newTab.document.write(
+        '<!DOCTYPE html><html><head><title>' + escapeHtml(opts.tabTitle || 'Đang tải file...') + '</title><meta charset="utf-8">' +
+        '<style>' +
+        '  body { font-family: Arial, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; background-color: #f4f6f9; }' +
+        '  .card { background: #fff; padding: 35px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); text-align: center; max-width: 420px; }' +
+        '  .spinner { border: 4px solid ' + track + '; border-top: 4px solid ' + color + '; border-radius: 50%; width: 45px; height: 45px; animation: spin 0.9s linear infinite; margin: 0 auto 18px auto; }' +
+        '  @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }' +
+        '  h3 { color: ' + color + '; margin: 0 0 10px 0; font-size: 20px; }' +
+        '  p { color: #6c757d; font-size: 14px; margin: 0; line-height: 1.5; }' +
+        '  .btn { display: inline-block; margin-top: 15px; padding: 10px 20px; background: ' + color + '; color: #fff; text-decoration: none; border-radius: 6px; font-weight: bold; font-size: 14px; }' +
+        '</style></head><body>' +
+        '  <div class="card">' +
+        '    <div class="spinner" id="iconSpinner"></div>' +
+        '    <h3 id="txtTitle">' + escapeHtml(opts.heading || '⏳ Đang tạo file') + '</h3>' +
+        '    <p id="txtDesc">' + escapeHtml(opts.description || 'Cô vui lòng đợi giây lát...') + '</p>' +
+        '    <div id="btnContainer"></div>' +
+        '  </div>' +
+        '</body></html>'
+      );
+    }
+
+    function onSuccess(res) {
+      if (res && res.success) {
+        if (newTab) {
+          newTab.document.getElementById('iconSpinner').style.display = 'none';
+          newTab.document.getElementById('txtTitle').innerText = '✅ Tải file thành công!';
+          newTab.document.getElementById('txtDesc').innerHTML =
+            'File <b>' + escapeHtml(res.fileName) + '</b> đang tự động tải xuống thư mục Downloads.';
+          newTab.document.getElementById('btnContainer').innerHTML =
+            '<a href="' + res.downloadUrl + '" class="btn">Click vào đây nếu file chưa tải về</a>';
+          newTab.location.href = res.downloadUrl;
+        }
+        if (res.tempSheetName) {
+          setTimeout(function() {
+            google.script.run.xoaSheetTam(res.tempSheetName, res.maNamHoc);
+          }, 12000);
+        }
+      } else {
+        if (newTab) newTab.close();
+        Swal.fire({
+          icon: 'error',
+          title: 'Thất bại',
+          text: (res && res.message) || 'Không thể tạo dữ liệu xuất file.',
+          confirmButtonColor: '#d33',
+          confirmButtonText: 'Đóng'
+        });
+      }
+    }
+
+    function onFailure(err) {
+      if (newTab) newTab.close();
+      Swal.fire({
+        icon: 'error',
+        title: 'Lỗi hệ thống!',
+        text: err && err.message ? err.message : err,
+        confirmButtonColor: '#d33',
+        confirmButtonText: 'Đóng'
+      });
+    }
+
+    opts.invoke(onSuccess, onFailure);
+  }
+</script>

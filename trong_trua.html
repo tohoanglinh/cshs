@@ -1,127 +1,119 @@
-<!DOCTYPE html>
-<html>
-  <head>
-    <base target="_top">
-    <?!= include('trong_trua_CSS'); ?>
-  </head>
-  <body>
+<?!= include('trong_trua_CSS'); ?>
 
-  <div class="tt-container">
-    <!-- TAB 1: NHẬP -->
-    <div id="tt-tab-nhap" class="tt-tab-content active">
-      <h2>🛌 Nhập lịch trông trưa</h2>
+<div class="tt-container">
+  <!-- TAB 1: NHẬP -->
+  <div id="tt-tab-nhap" class="tt-tab-content active">
+    <h2>🛌 Nhập lịch trông trưa</h2>
 
-      <div class="tt-form-row">
-        <div class="tt-form-group">
-          <label>Tháng làm việc</label>
-          <input type="month" id="ttThang" onchange="doiThangTrongTrua()">
-        </div>
+    <div class="tt-form-row">
+      <div class="tt-form-group">
+        <label>Tháng làm việc</label>
+        <input type="month" id="ttThang" onchange="ttDoiThang()">
       </div>
+    </div>
 
-      <details class="tt-holiday-card" id="ttNghiCard">
-        <summary>🏖️ Ngày nghỉ tháng <span id="ttNghiThangHienThi"></span> <span class="tt-holiday-badge" id="ttNghiSoNgay">0</span></summary>
-        <div class="tt-holiday-body">
-          <div class="tt-form-row">
-            <div class="tt-form-group">
-              <label>Nghỉ từ ngày</label>
-              <input type="date" id="ttNghiTu" onchange="ttNghiDongBoDen()">
-            </div>
-            <div class="tt-form-group">
-              <label>Đến ngày</label>
-              <input type="date" id="ttNghiDen">
-            </div>
-          </div>
-          <div class="tt-form-row">
-            <div class="tt-form-group">
-              <label>Lý do (không bắt buộc)</label>
-              <input type="text" id="ttNghiLyDo" placeholder="VD: Nghỉ lễ Quốc khánh">
-            </div>
-          </div>
-          <button type="button" class="tt-btn-holiday" id="ttBtnThemNghi" onclick="themNgayNghiTT()">➕ Thêm ngày nghỉ</button>
-          <div id="ttDanhSachNghi" class="tt-holiday-list"></div>
-        </div>
-      </details>
-
-      <div class="tt-form-row">
-        <div class="tt-form-group">
-          <label>Từ ngày</label>
-          <input type="date" id="ttTuNgay" onchange="doiKhoangNgayTrongTruaCoXacNhan()">
-        </div>
-        <div class="tt-form-group">
-          <label>Đến ngày</label>
-          <input type="date" id="ttDenNgay" onchange="doiKhoangNgayTrongTruaCoXacNhan()">
-        </div>
-      </div>
-      <div id="ttGhiChuKhoangNgay" class="tt-range-note"></div>
-
-      <div class="tt-add-card">
-        <div class="tt-section-title">➕ Thêm người trông trưa cho <span id="ttKhoangNgayHienThi"></span></div>
+    <details class="tt-holiday-card" id="ttNghiCard">
+      <summary>🏖️ Ngày nghỉ tháng <span id="ttNghiThangHienThi"></span> <span class="tt-holiday-badge" id="ttNghiSoNgay">0</span></summary>
+      <div class="tt-holiday-body">
         <div class="tt-form-row">
-          <div class="tt-form-group" style="flex: 1.6;">
-            <label>Họ và tên</label>
-            <input type="text" id="ttHoTen" list="dsHoTenTT" placeholder="Chọn hoặc gõ tên..." oninput="tuDongDienBoPhan()">
-            <datalist id="dsHoTenTT"></datalist>
+          <div class="tt-form-group">
+            <label>Nghỉ từ ngày</label>
+            <input type="date" id="ttNghiTu" onchange="ttNghiDongBoDen()">
           </div>
           <div class="tt-form-group">
-            <label>Bộ phận</label>
-            <input type="text" id="ttBoPhan" placeholder="Tự động điền">
+            <label>Đến ngày</label>
+            <input type="date" id="ttNghiDen">
           </div>
+        </div>
+        <div class="tt-form-row">
           <div class="tt-form-group">
-            <label>Lớp trông</label>
-            <input type="text" id="ttLop" list="dsLopTT" placeholder="VD: 4A1">
-            <datalist id="dsLopTT"></datalist>
+            <label>Lý do (không bắt buộc)</label>
+            <input type="text" id="ttNghiLyDo" placeholder="VD: Nghỉ lễ Quốc khánh">
           </div>
         </div>
-        <button type="button" class="tt-btn-add" id="ttBtnThem" onclick="themNguoiTrongTrua()">➕ Thêm vào danh sách</button>
-
-        <div class="tt-filter-row" id="ttFilterRow" style="display:none;">
-          <input type="text" id="ttLocHoTen" class="tt-filter-input" placeholder="🔍 Lọc theo tên..." oninput="renderDanhSachKhoangTT(true)">
-          <input type="text" id="ttLocBoPhan" class="tt-filter-input" placeholder="🔍 Lọc bộ phận..." oninput="renderDanhSachKhoangTT(true)">
-          <input type="text" id="ttLocLop" class="tt-filter-input" placeholder="🔍 Lọc lớp..." oninput="renderDanhSachKhoangTT(true)">
-        </div>
-
-        <div id="ttDanhSachNgay" class="tt-pending-list">
-          <div class="tt-empty">Chưa có ai được xếp trông trưa trong khoảng ngày này.</div>
-        </div>
+        <button type="button" class="tt-btn-holiday" id="ttBtnThemNghi" onclick="ttThemNgayNghi()">➕ Thêm ngày nghỉ</button>
+        <div id="ttDanhSachNghi" class="tt-holiday-list"></div>
       </div>
+    </details>
 
-      <div class="tt-section-title">📅 Danh sách trông trưa tháng <span id="ttThangHienThi"></span></div>
-      <div id="ttDanhSachThang">
-        <div class="tt-empty">Đang tải dữ liệu...</div>
+    <div class="tt-form-row">
+      <div class="tt-form-group">
+        <label>Từ ngày</label>
+        <input type="date" id="ttTuNgay" onchange="ttDoiKhoangNgayCoXacNhan()">
       </div>
-
-      <div class="tt-action-bar">
-        <button type="button" class="tt-btn-save" id="ttBtnLuu" onclick="luuTrongTrua()">💾 Lưu</button>
-        <button type="button" class="tt-btn-excel" onclick="xuatExcelTrongTrua()">📥 Excel</button>
+      <div class="tt-form-group">
+        <label>Đến ngày</label>
+        <input type="date" id="ttDenNgay" onchange="ttDoiKhoangNgayCoXacNhan()">
       </div>
     </div>
+    <div id="ttGhiChuKhoangNgay" class="tt-range-note"></div>
 
-    <!-- TAB 2: TRA CỨU (chưa phát triển) -->
-    <div id="tt-tab-tracuu" class="tt-tab-content" style="text-align:center; padding: 50px 20px;">
-      <h3 style="color:#999; font-weight: normal;">🚧 Tính năng Tra cứu đang phát triển...</h3>
-    </div>
-
-    <!-- TAB 3: THỐNG KÊ - Bảng chấm công tổng quan cả tháng (dạng lịch) -->
-    <div id="tt-tab-thongke" class="tt-tab-content">
-      <h2>📊 Tổng quan trông trưa theo tháng</h2>
+    <div class="tt-add-card">
+      <div class="tt-section-title">➕ Thêm người trông trưa cho <span id="ttKhoangNgayHienThi"></span></div>
       <div class="tt-form-row">
+        <div class="tt-form-group" style="flex: 1.6;">
+          <label>Họ và tên</label>
+          <input type="text" id="ttHoTen" list="dsHoTenTT" placeholder="Chọn hoặc gõ tên..." oninput="ttTuDongDienBoPhan()">
+          <datalist id="dsHoTenTT"></datalist>
+        </div>
         <div class="tt-form-group">
-          <label>Tháng</label>
-          <input type="month" id="ttTkThang" onchange="taiThongKeTT()">
+          <label>Bộ phận</label>
+          <input type="text" id="ttBoPhan" placeholder="Tự động điền">
+        </div>
+        <div class="tt-form-group">
+          <label>Lớp trông</label>
+          <input type="text" id="ttLop" list="dsLopTT" placeholder="VD: 4A1">
+          <datalist id="dsLopTT"></datalist>
         </div>
       </div>
-      <div id="ttTkTomTat" class="tt-tk-summary"></div>
-      <div id="ttTkBang"><div class="tt-empty">Đang tải dữ liệu...</div></div>
+      <button type="button" class="tt-btn-add" id="ttBtnThem" onclick="ttThemNguoi()">➕ Thêm vào danh sách</button>
+
+      <div class="tt-filter-row" id="ttFilterRow" style="display:none;">
+        <input type="text" id="ttLocHoTen" class="tt-filter-input" placeholder="🔍 Lọc theo tên..." oninput="ttRenderDanhSachKhoang(true)">
+        <input type="text" id="ttLocBoPhan" class="tt-filter-input" placeholder="🔍 Lọc bộ phận..." oninput="ttRenderDanhSachKhoang(true)">
+        <input type="text" id="ttLocLop" class="tt-filter-input" placeholder="🔍 Lọc lớp..." oninput="ttRenderDanhSachKhoang(true)">
+      </div>
+
+      <div id="ttDanhSachNgay" class="tt-pending-list">
+        <div class="tt-empty">Chưa có ai được xếp trông trưa trong khoảng ngày này.</div>
+      </div>
+    </div>
+
+    <div class="tt-section-title">📅 Danh sách trông trưa tháng <span id="ttThangHienThi"></span></div>
+    <div id="ttDanhSachThang">
+      <div class="tt-empty">Đang tải dữ liệu...</div>
+    </div>
+
+    <div class="tt-action-bar">
+      <button type="button" class="tt-btn-save" id="ttBtnLuu" onclick="ttLuu()">💾 Lưu</button>
+      <button type="button" class="tt-btn-excel" onclick="ttXuatExcel()">📥 Excel</button>
     </div>
   </div>
 
-  <!-- Navigation Bar -->
-  <div class="tt-bottom-nav">
-    <div class="tt-nav-item active" onclick="chuyenTabTrongTrua('nhap')">📋 Nhập</div>
-    <div class="tt-nav-item" onclick="chuyenTabTrongTrua('tracuu')">🕒 Tra cứu</div>
-    <div class="tt-nav-item" onclick="chuyenTabTrongTrua('thongke')">📊 Thống kê</div>
+  <!-- TAB 2: TRA CỨU (chưa phát triển) -->
+  <div id="tt-tab-tracuu" class="tt-tab-content" style="text-align:center; padding: 50px 20px;">
+    <h3 style="color:#999; font-weight: normal;">🚧 Tính năng Tra cứu đang phát triển...</h3>
   </div>
 
-  <?!= include('trong_trua_JS'); ?>
-  </body>
-</html>
+  <!-- TAB 3: THỐNG KÊ -->
+  <div id="tt-tab-thongke" class="tt-tab-content">
+    <h2>📊 Tổng quan trông trưa theo tháng</h2>
+    <div class="tt-form-row">
+      <div class="tt-form-group">
+        <label>Tháng</label>
+        <input type="month" id="ttTkThang" onchange="ttTaiThongKe()">
+      </div>
+    </div>
+    <div id="ttTkTomTat" class="tt-tk-summary"></div>
+    <div id="ttTkBang"><div class="tt-empty">Đang tải dữ liệu...</div></div>
+  </div>
+</div>
+
+<!-- Navigation Bar -->
+<div class="tt-bottom-nav">
+  <div class="tt-nav-item active" onclick="ttChuyenTab('nhap')">📋 Nhập</div>
+  <div class="tt-nav-item" onclick="ttChuyenTab('tracuu')">🕒 Tra cứu</div>
+  <div class="tt-nav-item" onclick="ttChuyenTab('thongke')">📊 Thống kê</div>
+</div>
+
+<?!= include('trong_trua_JS'); ?>
