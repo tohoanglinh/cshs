@@ -1,10 +1,10 @@
-name: Import CSHS Apps Script source (feature branch only)
+name: Review flagged CSHS resource identifier (read only)
 on:
   push:
     branches: [feature/auto-deploy]
     paths: [.github/workflows/import-apps-script.yml]
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: cshs-source-import
   cancel-in-progress: false
@@ -17,13 +17,14 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           ref: feature/auto-deploy
+          persist-credentials: false
           fetch-depth: 1
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
       - name: Install clasp
         run: npm install --global --no-audit --no-fund @google/clasp@3.4.1
-      - name: Read Apps Script HEAD, validate source, and replace GitHub source only
+      - name: Read-only review of flagged Google resource
         shell: bash
         env:
           GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
@@ -87,64 +88,28 @@ jobs:
               assert isinstance(json.loads(sources["appsscript.json"]), dict)
           except Exception:
               sys.exit("Invalid Apps Script manifest.")
-          # The destination is public. Detect likely secrets or private identifiers
-          # before committing; never print matches, raw source, or remote-only names.
-          patterns = {
-              "OAuth token or service key": r"\b(?:ya29\.[A-Za-z0-9_-]{10,}|1//[A-Za-z0-9_-]{15,}|AIza[A-Za-z0-9_-]{35}|GOCSPX-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[A-Z0-9]{16}|xox[baprs]-[A-Za-z0-9-]{12,})",
-              "Private key": r"-----BEGIN (?:RSA |EC |OPENSSH |ENCRYPTED )?PRIVATE KEY-----",
-              "Possible credential assignment": r"(?i)\b(?:api[_-]?key|client[_-]?secret|access[_-]?token|refresh[_-]?token|password|passwd|secret[_-]?key)\b[\s'\"\x60]*[:=]\s*[\"'\x60][^\s\"'\x60]{8,}[\"'\x60]",
-              "Possible hardcoded Google resource": r"(?i)(?:https?://(?:docs|drive|script)\.google\.com/[^\s\"'\x60]*(?:/d/|/folders/|[?&]id=)[A-Za-z0-9_-]{20,}|\b(?:spreadsheet|sheet|folder|document|file|script|deployment)_?id\b[\s'\"\x60]*[:=]\s*[\"'\x60][A-Za-z0-9_-]{20,}[\"'\x60])",
-              "Possible hardcoded Google ID in API call": r"(?i)\b(?:openById|getFileById|getFolderById)\s*\(\s*[\"'\x60][A-Za-z0-9_-]{20,}[\"'\x60]",
-              "Potential personal phone number": r"(?<!\d)(?:\+84|0)[35789]\d{8}(?!\d)",
-              "Private webhook": r"(?i)https://(?:hooks\.slack\.com/services/|discord(?:app)?\.com/api/webhooks/)[A-Za-z0-9_/-]{15,}",
-              "Email address": r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b",
-          }
-          findings = Counter()
-          for data in sources.values():
+          # Match the flagged resource patterns, without printing any values.
+          patterns = [
+              ("Google resource URL", r"(?i)https?://(?:docs|drive|script)\.google\.com/[^\s\"'\x60]*(?:/d/|/folders/|[?&]id=)([A-Za-z0-9_-]{20,})"),
+              ("Google resource ID assignment", r"(?i)\b(?:spreadsheet|sheet|folder|document|file|script|deployment)_?id\b[\s'\"\x60]*[:=]\s*[\"'\x60]([A-Za-z0-9_-]{20,})[\"'\x60]"),
+          ]
+          # Compare only against files already published in this GitHub checkout.
+          old = {p.name:p.read_text(encoding="utf-8",errors="replace") for p in repo.iterdir() if p.is_file() and (is_source(p) or p.suffix in (".md", ".mmd"))}
+          total, already_public = 0, 0
+          for name, data in sources.items():
               source = data.decode("utf-8")
-              for category, pattern in patterns.items():
-                  found = re.findall(pattern, source)
-                  if category == "Email address":
-                      found = [x for x in found if not x.lower().endswith(("@example.com", "@example.org", "@example.net"))]
-                  if found:
-                      findings[category] += 1
-          if findings:
-              for category, count in sorted(findings.items()):
-                  print(f"Review required: {category} in {count} file(s).")
-              sys.exit("Potential sensitive material detected; no GitHub source was changed.")
-          print("Basic sensitive-material scan passed (heuristic, not a comprehensive audit).")
-          old = {p.name for p in repo.iterdir() if p.is_file() and is_source(p)}
-          print(f"Existing GitHub source files: {len(old)}.")
-          print(f"Files to add: {len(sources.keys() - old)}; files to delete: {len(old - sources.keys())}; shared filenames: {len(old & sources.keys())}.")
-          for name, data in sources.items():
-              (target / name).write_bytes(data)
-          for name in old:
-              (repo / name).unlink()
-          for name, data in sources.items():
-              (repo / name).write_bytes(data)
-          actual = {p.name: p.read_bytes() for p in repo.iterdir() if p.is_file() and is_source(p)}
-          if actual != sources:
-              sys.exit("Staged source differs from downloaded source.")
-          print("All 34 GitHub source files match the downloaded HEAD exactly.")
+              for category, pattern in patterns:
+                  for match in re.finditer(pattern, source):
+                      total += 1
+                      value = match.group(1)
+                      known = any(value in text for text in old.values())
+                      already_public += int(known)
+                      # Existing public filenames are safe to report. Withhold names
+                      # of unpublished files and all identifier values.
+                      label = name if name in old else "[remote-only file name withheld]"
+                      line = source[:match.start()].count("\n") + 1
+                      placeholder = bool(re.fullmatch(r"(?i)(?:your|enter|replace|example|sample|placeholder|test)[A-Za-z0-9_-]*", value))
+                      print(f"Flag: {category}; file: {label}; line: {line}; already in public repo: {'yes' if known else 'no'}; placeholder-like: {'yes' if placeholder else 'no'}.")
+          print(f"Flagged resource occurrences: {total}; already in repository: {already_public}; not found in repository: {total - already_public}.")
+          print("Read-only review complete; all resource values withheld.")
           PY
-          # Use the original runner home for git's existing checkout authentication.
-          export HOME="$runner_home"
-          cd "$repo"
-          # Stage source extensions at the root only; preserve workflows, docs and other files.
-          git add -A -- ':/*.gs' ':/*.js' ':/*.html' appsscript.json
-          python3 - <<'PY'
-          import pathlib, subprocess, sys
-          paths = subprocess.check_output(["git", "diff", "--cached", "--name-only", "-z"]).decode().split("\0")
-          for name in filter(None, paths):
-              p = pathlib.PurePosixPath(name)
-              if len(p.parts) != 1 or (p.name != "appsscript.json" and p.suffix not in (".gs", ".js", ".html")):
-                  sys.exit("Non-source path staged; refusing commit.")
-          PY
-          if git diff --cached --quiet; then
-            echo 'GitHub source already matches Apps Script HEAD; no import commit needed.'
-          else
-            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Sync CSHS source from latest Google Apps Script HEAD' >/dev/null
-            git push origin HEAD:refs/heads/feature/auto-deploy
-            echo 'Source import committed and pushed to feature/auto-deploy only.'
-          fi
-          echo 'No Apps Script files, deployments, spreadsheet records, or Script Properties were written.'
