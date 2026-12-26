@@ -64,4 +64,81 @@ select.onchange();
 assert.equal(fields[0].value,'2028-02-28');
 assert.equal(fields[1].value,'2028-02');
 assert.equal(fields[2].value,'2028-02-01');
+// Cancel a gate-duty week change: the date picker must describe the
+// existing table, while the locally edited assignment stays untouched.
+const gateDate = {value:'2026-12-14'};
+const gateInput = {value:'QA draft', getAttribute:()=> 'QA original', classList:{toggle(){}}};
+ctx.document = {
+  getElementById: id => id === 'tcTuNgay' ? gateDate : null,
+  querySelectorAll: selector => selector === '.tc-select' ? [gateInput] : [],
+  querySelector: selector => selector === '#tcTableBody tr' ? {
+    getAttribute: name => name === 'data-ngay' ? '2026-12-21' : null
+  } : null
+};
+vm.runInContext(fs.readFileSync('truc_cong_JS.html','utf8').split('<script>')[1].split('</script>')[0],ctx);
+let weekLoads = 0;
+ctx.tcTaiDuLieu = () => {weekLoads++};
+let confirmWeek = false;
+ctx.Swal = {fire:()=>({then: callback => callback({isConfirmed:confirmWeek})})};
+ctx.tcKiemTraDoiTuan();
+assert.equal(gateDate.value,'2026-12-21','Cancel must restore the displayed week');
+assert.equal(gateInput.value,'QA draft');
+assert.equal(weekLoads,0);
+// Confirming the same change must still load the selected week.
+gateDate.value = '2026-12-14';
+confirmWeek = true;
+ctx.tcKiemTraDoiTuan();
+assert.equal(gateDate.value,'2026-12-14');
+assert.equal(weekLoads,1);
+// Without changes there is no confirmation and the selected week loads.
+gateInput.value = 'QA original';
+gateDate.value = '2026-12-07';
+ctx.Swal.fire = () => {throw new Error('Unexpected confirmation')};
+ctx.tcKiemTraDoiTuan();
+assert.equal(gateDate.value,'2026-12-07');
+assert.equal(weekLoads,2);
+// Delayed report lookup must never render an old year's row indices using
+// the currently selected year; the UI's delete action uses those indices.
+const reportEls = {
+  filterTuNgay:{value:'2026-12-01'}, filterDenNgay:{value:'2026-12-26'},
+  filterLop:{value:'Tất cả lớp'}, listBaoCao:{innerHTML:''},
+  paginationBox:{style:{}}, countText:{innerText:''}
+};
+ctx.document = {getElementById:id=>reportEls[id]};
+let qaYear = '2627';
+ctx.maNamHocHienTai = () => qaYear;
+ctx.uxStates = {};
+const reportRequests = [];
+ctx.google = {script:{run:{withSuccessHandler(ok){
+  const handle = {ok, withFailureHandler(fail){this.fail=fail;return this;},
+    bcLayDanhSach(filter){reportRequests.push({ok,fail:this.fail,filter});}};
+  return handle;
+}}}};
+vm.runInContext(fs.readFileSync('bao_cao_JS.html','utf8').split('<script>')[1].split('</script>')[0],ctx);
+let renderedReports = 0;
+ctx.bcRenderTrang = () => {renderedReports++};
+ctx.bcTraCuuData();
+assert.equal(reportRequests[0].filter.maNamHoc,'2627');
+qaYear = '2728';
+ctx.uxStates = {}; // uxResetYear replaces this object
+reportEls.filterTuNgay.value = '2027-12-01';
+reportEls.filterDenNgay.value = '2027-12-26';
+ctx.bcTraCuuData();
+reportRequests[0].ok([{rowIndex:10,lop:'QA old'}]);
+assert.equal(renderedReports,0,'Old-year lookup must not render');
+reportRequests[1].ok([{rowIndex:2,lop:'QA current'}]);
+assert.equal(renderedReports,1);
+assert.equal(ctx.bcCurrentData[0].lop,'QA current');
+ctx.bcTraCuuData();
+ctx.bcTraCuuData();
+reportRequests[2].ok([{rowIndex:11,lop:'QA old filter'}]);
+assert.equal(renderedReports,1,'Superseded lookup must not render');
+reportRequests[3].ok([{rowIndex:3,lop:'QA new filter'}]);
+assert.equal(renderedReports,2);
+assert.equal(ctx.bcCurrentData[0].lop,'QA new filter');
+ctx.bcTraCuuData();
+assert.equal(ctx.bcCurrentData.length,0,'Old report rows must be cleared during loading');
+reportRequests[4].fail('QA offline');
+assert.match(reportEls.listBaoCao.innerHTML,/Không thể tải báo cáo/);
+assert.equal(renderedReports,2);
 console.log('Calendar, write guards, syntax and manifest passed',process.env.TZ);

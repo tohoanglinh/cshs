@@ -1,6 +1,7 @@
 <script>
   var bcCurrentData = [];
   var bcCurrentPage = 1;
+  var bcLookupSeq = 0;
   var BC_PAGE_SIZE = 10;
 
 
@@ -185,24 +186,36 @@
   }
 
   function bcTraCuuData() {
-    var tuNgay = document.getElementById('filterTuNgay').value;
-    var denNgay = document.getElementById('filterDenNgay').value;
+    var filter = bcLayBoLoc();
+    var tuNgay = filter.tuNgay;
+    var denNgay = filter.denNgay;
     var listContainer = document.getElementById('listBaoCao');
     var paginationBox = document.getElementById('paginationBox');
+    var request = ++bcLookupSeq;
+    var yearState = uxStates;
+    function isCurrent() {
+      return request === bcLookupSeq && yearState === uxStates && filter.maNamHoc === maNamHocHienTai();
+    }
+    // Prevent old rows or pagination from being used while a new lookup runs.
+    bcCurrentData = [];
+    if (paginationBox) paginationBox.style.display = 'none';
+    document.getElementById('countText').innerText = '0 báo cáo';
 
     if (!tuNgay || !denNgay) {
       listContainer.innerHTML = '<div style="text-align:center; padding:20px; color:#e65100; font-weight:500;">⚠️ Vui lòng chọn đầy đủ "Từ ngày" và "Đến ngày" để xem danh sách báo cáo.</div>';
-      document.getElementById('countText').innerText = '0 báo cáo';
-      if (paginationBox) paginationBox.style.display = 'none';
       return;
     }
 
     listContainer.innerHTML = bcLoadingHTML('Đang lấy danh sách báo cáo...');
     google.script.run.withSuccessHandler(function(data) {
+      if (!isCurrent()) return;
       bcCurrentData = data || [];
       bcCurrentPage = 1;
       bcRenderTrang();
-    }).bcLayDanhSach(bcLayBoLoc());
+    }).withFailureHandler(function() {
+      if (!isCurrent()) return;
+      listContainer.innerHTML = '<div style="text-align:center; padding:20px; color:#e65100;">Không thể tải báo cáo. Vui lòng thử lại.</div>';
+    }).bcLayDanhSach(filter);
   }
 
   function bcRenderTrang() {
