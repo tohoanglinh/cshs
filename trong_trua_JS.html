@@ -169,8 +169,7 @@
     ttCapNhatGhiChuKhoangNgay_(tuNgay, denNgay);
     document.getElementById('ttDanhSachNgay').innerHTML = '<div class="tt-empty">Đang tải dữ liệu...</div>';
 
-    google.script.run
-      .withSuccessHandler(function(res) {
+    uxRequest('trongTruaPage', r => r, function(res) {
         ttDanhSachNgayHienTai = res || [];
         ttDanhSachNgayGoc = JSON.parse(JSON.stringify(ttDanhSachNgayHienTai));
         ttTuNgayDangXem = tuNgay;
@@ -179,8 +178,7 @@
         ttXoaTrangBoLocKhoang_();
         ttRenderDanhSachKhoang();
         ttRenderDanhSachThang_();
-      })
-      .withFailureHandler(function() {
+      }, function() {
         ttDanhSachNgayHienTai = [];
         ttDanhSachNgayGoc = [];
         ttTuNgayDangXem = tuNgay;
@@ -587,8 +585,7 @@
     btn.disabled = true;
     btn.innerText = 'Đang lưu...';
 
-    google.script.run
-      .withSuccessHandler(function(msg) {
+    uxRequest('trongTruaPage', null, function(msg) {
         if (!msg || !msg.success) {
           btn.disabled = false;
           btn.innerText = '💾 Lưu';
@@ -600,8 +597,7 @@
         ttDanhSachNgayGoc = JSON.parse(JSON.stringify(ttDanhSachNgayHienTai));
         ttTaiDanhSachThang_();
         Swal.fire({ icon: 'success', title: 'Thành công!', text: msg.message || 'Đã lưu danh sách trông trưa!', confirmButtonColor: '#1b8754', confirmButtonText: 'Đồng ý' });
-      })
-      .withFailureHandler(function(err) {
+      }, function(err) {
         btn.disabled = false;
         btn.innerText = '💾 Lưu';
         Swal.fire({ icon: 'error', title: 'Lỗi khi lưu!', text: err, confirmButtonColor: '#d33' });

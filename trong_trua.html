@@ -69,9 +69,9 @@
       <button type="button" class="tt-btn-add" id="ttBtnThem" onclick="ttThemNguoi()">➕ Thêm vào danh sách</button>
 
       <div class="tt-filter-row" id="ttFilterRow" style="display:none;">
-        <input type="text" id="ttLocHoTen" class="tt-filter-input" placeholder="🔍 Lọc theo tên..." oninput="ttRenderDanhSachKhoang(true)">
-        <input type="text" id="ttLocBoPhan" class="tt-filter-input" placeholder="🔍 Lọc bộ phận..." oninput="ttRenderDanhSachKhoang(true)">
-        <input type="text" id="ttLocLop" class="tt-filter-input" placeholder="🔍 Lọc lớp..." oninput="ttRenderDanhSachKhoang(true)">
+        <input type="text" id="ttLocHoTen" aria-label="Lọc theo họ tên" class="tt-filter-input" placeholder="🔍 Lọc theo tên..." oninput="ttRenderDanhSachKhoang(true)">
+        <input type="text" id="ttLocBoPhan" aria-label="Lọc theo bộ phận" class="tt-filter-input" placeholder="🔍 Lọc bộ phận..." oninput="ttRenderDanhSachKhoang(true)">
+        <input type="text" id="ttLocLop" aria-label="Lọc theo lớp" class="tt-filter-input" placeholder="🔍 Lọc lớp..." oninput="ttRenderDanhSachKhoang(true)">
       </div>
 
       <div id="ttDanhSachNgay" class="tt-pending-list">

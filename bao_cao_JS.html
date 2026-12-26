@@ -31,7 +31,7 @@
   }
 
   function bcToggleChip(el) {
-    el.classList.toggle('selected');
+    el.setAttribute('aria-pressed', el.classList.toggle('selected'));
   }
 
   function bcLayChipsDaChon(field) {
@@ -47,7 +47,7 @@
   function bcTaiDanhSachLop() {
     var maNamHoc = maNamHocHienTai();
 
-    google.script.run.withSuccessHandler(function(dsLop) {
+    uxRequest('cshsPage', r => r, function(dsLop) {
       var selectNhap = document.getElementById('lop');
       var selectFilter = document.getElementById('filterLop');
 
@@ -64,7 +64,7 @@
         selectNhap.innerHTML += '<option value="' + safeLop + '">' + safeLop + '</option>';
         selectFilter.innerHTML += '<option value="' + safeLop + '">' + safeLop + '</option>';
       });
-    }).withFailureHandler(function() {
+    }, function() {
       document.getElementById('lop').innerHTML = '<option value="">Lỗi kết nối server</option>';
     }).layDanhSachLop(maNamHoc);
 
@@ -72,7 +72,11 @@
   }
 
   function bcTaiDanhMucLoi() {
+    var request = uxStates.cshsPage;
+    var groups = document.querySelectorAll('.chips-group');
+    groups.forEach(group => group.textContent = 'Đang tải…');
     google.script.run.withSuccessHandler(function(danhMuc) {
+      if (uxStates.cshsPage !== request) return;
       if (!danhMuc) return;
       Object.keys(danhMuc).forEach(function(field) {
         var group = document.querySelector('.chips-group[data-field="' + field + '"]');
@@ -80,17 +84,20 @@
         group.innerHTML = '';
         if (danhMuc[field] && danhMuc[field].length > 0) {
           danhMuc[field].forEach(function(loi) {
-            group.innerHTML += '<div class="chip" onclick="bcToggleChip(this)">' + escapeHtml(loi) + '</div>';
+            group.innerHTML += '<button type="button" aria-pressed="false" class="chip" onclick="bcToggleChip(this)">' + escapeHtml(loi) + '</button>';
           });
         } else {
           group.innerHTML = '<span style="font-size:12px; color:#999;">Không có danh mục</span>';
         }
       });
+    }).withFailureHandler(function() {
+      if (uxStates.cshsPage !== request) return;
+      groups.forEach(group => group.textContent = 'Không thể tải danh mục.');
     }).bcLayDanhMucLoi(maNamHocHienTai());
   }
 
   function bcResetForm() {
-    document.querySelectorAll('.chip.selected').forEach(function(c) { c.classList.remove('selected'); });
+    document.querySelectorAll('.chip.selected').forEach(function(c) { bcToggleChip(c); });
     document.querySelectorAll('#tab-nhap textarea').forEach(function(t) { t.value = ''; });
     document.getElementById('lop').value = '';
   }
@@ -135,8 +142,7 @@
       viPhamVanHoa: bcLayChipsDaChon('viPhamVanHoa'), ghichuVanHoa: document.getElementById('ghichuVanHoa').value
     };
 
-    google.script.run
-      .withSuccessHandler(function(res) {
+    uxRequest('cshsPage', null, function(res) {
         if (!res || !res.success) {
           Swal.fire({ icon: 'error', title: 'Lỗi gửi báo cáo!', text: (res && res.message) || 'Không thể lưu báo cáo.', confirmButtonColor: '#d33' });
           moKhoaNut();
@@ -151,8 +157,7 @@
         });
         bcResetForm();
         moKhoaNut();
-      })
-      .withFailureHandler(function(err) {
+      }, function(err) {
         Swal.fire({
           icon: 'error',
           title: 'Lỗi gửi báo cáo!',

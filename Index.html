@@ -12,10 +12,7 @@
     <button class="back-home" onclick="veTrangChu()">← Trang chủ</button>
     <strong id="moduleName"></strong>
     <span id="moduleYear"></span>
-    <div class="header-text">
-      <span class="header-title">Tổ trưởng CSHS</span>
-      <span class="header-name">Nguyễn Thị Xuân Đào</span>
-    </div>
+    <span id="moduleStatus" role="status" aria-live="polite"></span>
   </div>
 
   <?!= include('Shared_JS'); ?>
@@ -38,35 +35,48 @@
 
     </header>
 
+    <h2>Phiên làm việc này</h2>
+    <section class="session-summary" aria-label="Hoạt động trong phiên này">
+      <div>Mục đã mở<strong id="visitedCount">0</strong></div>
+      <div>Mục chưa lưu<strong id="draftCount">0</strong></div>
+      <div>Mục có lỗi<strong id="errorCount">0</strong></div>
+    </section>
+    <h2>Chức năng</h2>
     <div class="menu-grid">
-      <button class="menu-card" onclick="moChucNang('cshsPage', this)">
+      <button class="menu-card" aria-controls="cshsPage" onclick="moChucNang('cshsPage', this)">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4h12v17H6z M9 3h6v4H9z M9 12h6 M9 16h4"/></svg>
         <span class="card-title">Báo cáo CSHS</span>
+        <small></small>
       </button>
 
-      <button class="menu-card" onclick="moChucNang('trucCongPage', this)">
+      <button class="menu-card" aria-controls="trucCongPage" onclick="moChucNang('trucCongPage', this)">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 21V4h18v17 M3 8h18 M8 8v13 M16 8v13 M12 8v13"/></svg>
         <span class="card-title">Trực cổng</span>
+        <small></small>
       </button>
 
-      <button class="menu-card" onclick="moChucNang('nhanSuPage', this)">
+      <button class="menu-card" aria-controls="nhanSuPage" onclick="moChucNang('nhanSuPage', this)">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M16 21v-2a6 6 0 0 0-12 0v2 M14 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M17 4q6 3 0 7 M18 14q4 1 4 7"/></svg>
         <span class="card-title">Nhân sự</span>
+        <small></small>
       </button>
 
-      <button class="menu-card" onclick="moChucNang('trongTruaPage', this)">
+      <button class="menu-card" aria-controls="trongTruaPage" onclick="moChucNang('trongTruaPage', this)">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 20V5 M2 16h20v4 M10 16V9h8q4 0 4 7 M8 11a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg>
         <span class="card-title">Trông trưa</span>
+        <small></small>
       </button>
 
-      <button class="menu-card" onclick="moChucNang('dnvtPage', this)">
+      <button class="menu-card" aria-controls="dnvtPage" onclick="moChucNang('dnvtPage', this)">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10 M8 4l9 5"/></svg>
         <span class="card-title">Đề nghị vật tư</span>
+        <small></small>
       </button>
 
-      <button class="menu-card" onclick="moChucNang('kpiPage', this)">
+      <button class="menu-card" aria-controls="kpiPage" onclick="moChucNang('kpiPage', this)">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3v18h18 M8 17v-4 M13 17V9 M18 17V5"/></svg>
         <span class="card-title">Đánh giá KPI</span>
+        <small></small>
       </button>
     </div>
   </div>
@@ -103,5 +113,6 @@
 
   <?!= include('Index_CSS'); ?>
   <?!= include('Index_JS'); ?>
+  <?!= include('UX_JS'); ?>
 </body>
 </html>

@@ -26,12 +26,17 @@
     anTatCaManHinh_();
     document.getElementById(pageId).style.display = 'block';
     lastMenuCard = card;
-    document.getElementById('moduleName').textContent = card.textContent.trim();
+    document.getElementById('moduleName').textContent = card.querySelector('.card-title').textContent.trim();
     document.getElementById('moduleYear').textContent = document.getElementById('globalSelectNamHoc').selectedOptions[0].textContent;
     hienHeaderToTruong(true);
     window.scrollTo(0, 0);
     document.querySelector('.back-home').focus();
 
+    uxPage = pageId;
+    if (uxStates[pageId] && (uxDirty(pageId) || uxStates[pageId].kind === 'saving')) {
+      uxRender();
+      return;
+    }
     var fnName = INDEX_PAGE_INIT[pageId];
     if (fnName && typeof window[fnName] === 'function') {
       window[fnName]();
@@ -41,33 +46,15 @@
   function thucHienVeTrangChu_() {
     anTatCaManHinh_();
     document.getElementById('mainPage').style.display = 'block';
+    uxPage = '';
+    uxRender();
     hienHeaderToTruong(false);
     window.scrollTo(0, 0);
     if (lastMenuCard) lastMenuCard.focus();
   }
 
   function veTrangChu() {
-    var tcPage = document.getElementById('trucCongPage');
-    if (
-      tcPage &&
-      tcPage.style.display !== 'none' &&
-      typeof tcCoThayDoiChuaLuu === 'function' &&
-      tcCoThayDoiChuaLuu()
-    ) {
-      Swal.fire({
-        title: 'Bạn chưa lưu dữ liệu!',
-        text: 'Các thay đổi của bạn chưa được lưu. Bạn có chắc muốn về Trang chủ không?',
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonColor: '#d33',
-        cancelButtonColor: '#3085d6',
-        confirmButtonText: 'Thoát không lưu',
-        cancelButtonText: 'Ở lại'
-      }).then(function(result) {
-        if (result.isConfirmed) thucHienVeTrangChu_();
-      });
-      return;
-    }
+    // Retain unsaved forms in memory until saved or the year changes.
     thucHienVeTrangChu_();
   }
   (function setupCalendar() {
@@ -107,6 +94,7 @@
         select.value = previous;
         return;
       }
+      uxResetYear();
       previous = select.value;
       bcResetForm();
       bcCurrentData = [];

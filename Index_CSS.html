@@ -73,4 +73,28 @@
     #moduleYear { margin-left:auto }
     .tt-form-row,.dv-form-row { flex-direction:column; grid-template-columns:1fr }
   }
+  .session-summary {
+    display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-bottom:24px;
+  }
+  .session-summary div {
+    display:flex; flex-direction:column; justify-content:space-between; gap:4px;
+    padding:clamp(8px,1.6vw,18px); background:#e2f2ec; color:#174f40; font-size:14px; border-radius:14px;
+  }
+  .session-summary strong { font-size:24px }
+  .session-summary div:nth-child(2) { background:#fff2d9; color:#734500 }
+  .session-summary div:last-child { background:#fbecec; color:#882e32 }
+  .menu-card small { color:#864400; font-size:13px }
+  .menu-card small:empty { display:none }
+  #moduleStatus { color:#155a43; margin-left:auto; font-weight:600 }
+  #moduleStatus[data-kind=error] { color:#922222 }
+  .user-header-info { padding-bottom:12px; border-bottom:1px solid #c7d9d0 }
+  html { scroll-padding-bottom:calc(100px + env(safe-area-inset-bottom)) }
+  @media(max-width:600px) {
+    #moduleStatus { width:100%; margin:0 }
+    .menu-card { gap:8px }
+    .menu-card small { margin-left:auto }
+    .menu-card:has(small:not(:empty))::after { display:none }
+    .session-summary div { font-size:13px }
+    #mainPage h2 { font-size:17px; margin-bottom:10px }
+  }
 </style>

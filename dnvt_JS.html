@@ -145,13 +145,11 @@
     document.getElementById('dvThangHienThi2').innerText = formatMonthMY(thangVal);
     document.getElementById('dvDanhSachDaLuu').innerHTML = '<div class="dv-empty">Đang tải dữ liệu...</div>';
 
-    google.script.run
-      .withSuccessHandler(function(res) {
+    uxRequest('dnvtPage', r => r.danhSach, function(res) {
         dvDanhSachDaLuu = (res && res.danhSach) || [];
         dvRenderDanhSachDaLuu_(res && res.tong);
         dvRenderNganSach_(res && res.nganSach);
-      })
-      .withFailureHandler(function(err) {
+      }, function(err) {
         dvDanhSachDaLuu = [];
         document.getElementById('dvDanhSachDaLuu').innerHTML = '<div class="dv-empty">Lỗi tải dữ liệu: ' + escapeHtml(err) + '</div>';
         dvRenderNganSach_(null);
@@ -364,8 +362,7 @@
     btn.disabled = true;
     btn.innerText = 'Đang lưu...';
 
-    google.script.run
-      .withSuccessHandler(function(res) {
+    uxRequest('dnvtPage', null, function(res) {
         btn.disabled = false;
         btn.innerText = '💾 Lưu danh sách chờ';
         if (res && res.success) {
@@ -376,8 +373,7 @@
         } else {
           Swal.fire({ icon: 'error', title: 'Lỗi khi lưu!', text: (res && res.message) || 'Không thể lưu dữ liệu.', confirmButtonColor: '#d33' });
         }
-      })
-      .withFailureHandler(function(err) {
+      }, function(err) {
         btn.disabled = false;
         btn.innerText = '💾 Lưu danh sách chờ';
         Swal.fire({ icon: 'error', title: 'Lỗi hệ thống!', text: err, confirmButtonColor: '#d33' });

@@ -11,15 +11,13 @@
     var loading = document.getElementById('tcLoading');
     if (loading) loading.style.display = 'flex';
 
-    google.script.run
-      .withSuccessHandler(function(res) {
+    uxRequest('trucCongPage', r => r.lichTruc, function(res) {
         tcDSGV = (res && res.dsgv) || [];
         tcDuLieuGoc = JSON.parse(JSON.stringify((res && res.lichTruc) || []));
         tcCapNhatNgayTrongTuan(tcDuLieuGoc);
         tcKhoaLichTruc();
         if (loading) loading.style.display = 'none';
-      })
-      .withFailureHandler(function(err) {
+      }, function(err) {
         if (loading) loading.style.display = 'none';
         Swal.fire({ icon: 'error', title: 'Lỗi tải dữ liệu!', text: err });
       })
@@ -256,8 +254,7 @@
   }
 
   function tcThucHienLuu_(dataLuu) {
-    google.script.run
-      .withSuccessHandler(function(msg) {
+    uxRequest('trucCongPage', null, function(msg) {
         if (!msg || !msg.success) {
           Swal.fire({ icon: 'error', title: 'Lỗi khi lưu!', text: (msg && msg.message) || 'Không thể lưu lịch trực.', confirmButtonColor: '#d33' });
           return;
@@ -275,8 +272,7 @@
           input.classList.remove('is-changed');
         });
         tcKhoaLichTruc();
-      })
-      .withFailureHandler(function(err) {
+      }, function(err) {
         Swal.fire({ icon: 'error', title: 'Lỗi khi lưu!', text: err });
       })
       .tcLuuLich(dataLuu, maNamHocHienTai());

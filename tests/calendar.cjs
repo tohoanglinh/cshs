@@ -51,6 +51,7 @@ ctx.document = {
   querySelectorAll: query => query.startsWith('input') ? fields : [],
   addEventListener(){}
 };
+ctx.uxResetYear = () => {};
 ctx.window = {confirm:()=>true};
 for (const fn of ['bcResetForm','bcChuyenTab','dvRenderDanhSachCho_','dvChuyenTab','ttChuyenTab','nsChuyenTab','kpiChonTab']) ctx[fn]=()=>{};
 for (const f of ['Shared_JS.html','Index_JS.html'])

@@ -8,10 +8,10 @@
 
   <!-- TAB 1: DANH SÁCH -->
   <div id="tabDanhSach">
-    <input type="text" id="inputSearch" class="search-box" placeholder="🔍 Tìm kiếm nhân sự..." onkeyup="nsTimKiem()">
+    <input type="text" id="inputSearch" aria-label="Tìm kiếm nhân sự" class="search-box" placeholder="🔍 Tìm kiếm nhân sự..." onkeyup="nsTimKiem()">
     <div style="display: flex; gap: 12px; margin-bottom: 15px; flex-wrap: wrap;">
       <div style="flex: 1; min-width: 150px;">
-        <select id="selectThangSinh" class="search-box" onchange="nsTimKiem()">
+        <select id="selectThangSinh" aria-label="Tháng sinh" class="search-box" onchange="nsTimKiem()">
           <option value="">-- Tất cả tháng sinh --</option>
           <option value="1">Sinh nhật tháng 1</option>
           <option value="2">Sinh nhật tháng 2</option>
@@ -29,7 +29,7 @@
       </div>
 
       <div style="flex: 1; min-width: 150px;">
-        <select id="selectKhoi" class="search-box" onchange="nsTimKiem()">
+        <select id="selectKhoi" aria-label="Khối" class="search-box" onchange="nsTimKiem()">
           <option value="">-- Tất cả khối lớp --</option>
           <option value="1">Khối 1</option>
           <option value="2">Khối 2</option>

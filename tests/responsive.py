@@ -15,7 +15,16 @@ html = re.sub(r'<\? var years.*?</select>',
               '<option value="2026" data-start="2026-08-01" data-end="2027-07-31" '
               'data-date="2026-10-01">2026 – 2027</option></select>', html, flags=re.S)
 html = html.replace('<head>', '''<head><script>
-const run = new Proxy({}, {get:()=>()=>run});
+const requests = {};
+function runner(ok, fail) {
+  return new Proxy({}, {get:(_,key) => {
+    if (key === 'withSuccessHandler') return cb => runner(cb,fail);
+    if (key === 'withFailureHandler') return cb => runner(ok,cb);
+    return (...args) => { requests[key] = {ok,fail,args}; };
+  }});
+}
+const run = runner();
+window.Swal = {fire:()=>Promise.resolve({})};
 window.google = {script:{run}};
 window.exprEval = {Parser:class {}};
 </script>''', 1)
@@ -35,22 +44,65 @@ with sync_playwright() as pw:
 
         cards = page.locator('.menu-card')
         assert cards.count() == 6
+        assert page.evaluate("""[...document.querySelectorAll('input,textarea,select')]
+            .every(el => el.type === 'hidden' || el.labels.length || el.ariaLabel)""")
         for i in range(6):
             check()
             card = cards.nth(i)
             card.click()
             assert page.inner_text('#moduleName') == card.text_content().strip()
             check()
+            assert page.get_attribute('#moduleStatus', 'data-kind') == 'loading'
+            if i == 0:
+                page.evaluate('requests.layDanhSachLop.ok([])')
+                assert page.get_attribute('#moduleStatus', 'data-kind') == 'empty'
+                page.click('.back-home')
+                card.press('Enter')
+                page.evaluate("""requests.layDanhSachLop.ok(['1A']);
+                    requests.bcLayDanhMucLoi.ok({viPhamGioAn:['Test']})""")
+                assert page.get_attribute('#moduleStatus', 'data-kind') == 'success'
+                page.select_option('#lop', '1A')
+                page.locator('.chip').press('Space')
+                assert page.get_attribute('.chip', 'aria-pressed') == 'true'
+                page.fill('#ghichuGioAn', 'Draft')
+                page.click('.back-home')
+                assert page.inner_text('#draftCount') == '1'
+                card.press('Enter')
+                assert page.input_value('#ghichuGioAn') == 'Draft'
+                page.click('#btnSubmit')
+                assert page.is_disabled('#globalSelectNamHoc')
+                assert page.evaluate("document.querySelector('#cshsPage').inert")
+                page.evaluate("requests.bcLuuBaoCao.fail('offline')")
+                assert page.inner_text('#errorCount') == '1'
+                assert page.input_value('#ghichuGioAn') == 'Draft'
+                page.click('#btnSubmit')
+                page.evaluate("requests.bcLuuBaoCao.ok({success:true})")
+                assert page.inner_text('#draftCount') == page.inner_text('#errorCount') == '0'
+                assert page.get_attribute('.chip', 'aria-pressed') == 'false'
+                assert page.is_enabled('#globalSelectNamHoc')
             tabs = page.locator(':is(.bottom-nav,.tt-bottom-nav,.dv-bottom-nav,.ns-nav-bar,.kpi-tabs):visible button')
             assert tabs.count() == (0 if i == 1 else 3)
             for tab in tabs.all():
                 box = tab.bounding_box()
                 assert box['height'] >= 44 and box['y'] + box['height'] <= height
-                tab.click()
+                tab.press('Enter')
+                assert tab.get_attribute('aria-pressed') == 'true'
                 check()
             page.click('.back-home')
             assert card.is_visible()
             assert card.evaluate("el => el === document.activeElement")
+        assert page.inner_text('#visitedCount') == '6'
+        page.evaluate("""window.confirm = () => true;
+            const year = document.querySelector('#globalSelectNamHoc');
+            const next = year.selectedOptions[0].cloneNode(true);
+            next.value = '2027';
+            year.add(next);
+            year.value = '2027';
+            year.dispatchEvent(new Event('change', {bubbles:true}));""")
+        check()
+        page.evaluate("requests.nsLayDanhSach.ok({headers:['Old'],data:[['Stale']]})")
+        assert 'Stale' not in page.text_content('#tbNhanSuBody')
+        assert page.inner_text('#visitedCount') == '0'
         print(width, height, 'passed')
         page.close()
     browser.close()

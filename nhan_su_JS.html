@@ -45,8 +45,7 @@
   function nsTaiDanhSach() {
     document.getElementById('tbNhanSuBody').innerHTML = '<tr><td style="text-align: center;">Đang tải dữ liệu...</td></tr>';
 
-    google.script.run
-      .withSuccessHandler(function(res) {
+    uxRequest('nhanSuPage', r => r.data, function(res) {
         if (!res) {
           document.getElementById('tbNhanSuBody').innerHTML =
             '<tr><td style="text-align: center; color:#d32f2f;">Lỗi: Server không trả về dữ liệu.</td></tr>';
@@ -69,8 +68,7 @@
 
         var tabTK = document.getElementById('tabThongKe');
         if (tabTK && tabTK.style.display === 'block') nsRenderThongKe();
-      })
-      .withFailureHandler(function(err) {
+      }, function(err) {
         var msg = (err && err.message) ? err.message : err;
         document.getElementById('tbNhanSuBody').innerHTML =
           '<tr><td style="text-align: center; color:#d32f2f;">Lỗi tải dữ liệu: ' + escapeHtml(msg) + '</td></tr>';
@@ -206,6 +204,7 @@
   }
 
   function nsDoDuLieuVaoForm() {
+    uxStaffEdited = false;
     var index = document.getElementById('selectGVChon').value;
     var btnDelete = document.getElementById('btnXoaGV');
 
@@ -270,18 +269,17 @@
       }
     }
 
-    google.script.run
-      .withSuccessHandler(function(res) {
+    uxRequest('nhanSuPage', null, function(res) {
         khoiPhucNutLuu();
         if (res.success) {
+          uxStaffEdited = false;
           thongBaoToast('success', res.message);
           nsTaiDanhSach();
           nsChuyenTab('danhSach');
         } else {
           thongBaoToast('error', 'Lỗi: ' + res.message);
         }
-      })
-      .withFailureHandler(function(err) {
+      }, function(err) {
         khoiPhucNutLuu();
         thongBaoToast('error', 'Lỗi hệ thống: ' + ((err && err.message) ? err.message : err));
       })
@@ -312,6 +310,7 @@
       google.script.run
         .withSuccessHandler(function(res) {
           if (res.success) {
+            uxStaffEdited = false;
             thongBaoToast('success', res.message);
             nsTaiDanhSach();
             nsChuyenTab('danhSach');

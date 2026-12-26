@@ -23,9 +23,7 @@
     document.getElementById('kpiNoiDung').innerHTML = '';
     document.getElementById('kpiTong').style.display = 'none';
     document.getElementById('kpiLuuBtn').style.display = 'none';
-    google.script.run
-      .withSuccessHandler(kpiNhanDuLieuBanDau)
-      .withFailureHandler(function(e) { kpiLoi(e.message); })
+    uxRequest('kpiPage', r => r.nhanVien, kpiNhanDuLieuBanDau, function(e) { kpiLoi(e.message); })
       .kpiKhoiTaoDuLieu(maNamHocHienTai());
   }
 
@@ -558,14 +556,12 @@
     var nut = document.getElementById('kpiLuuBtn');
     nut.disabled = true;
     nut.textContent = 'Đang lưu...';
-    google.script.run
-      .withSuccessHandler(function(r) {
+    uxRequest('kpiPage', null, function(r) {
         nut.disabled = false;
         nut.textContent = 'Lưu KPI';
         if (r.success) kpiDoiChuaLuu = false;
         Swal.fire({ icon: r.success ? 'success' : 'error', text: r.message });
-      })
-      .withFailureHandler(function(e) { nut.disabled = false; nut.textContent = 'Lưu KPI'; kpiLoi(e.message); })
+      }, function(e) { nut.disabled = false; nut.textContent = 'Lưu KPI'; kpiLoi(e.message); })
       .kpiLuuDuLieu({
         maNamHoc: maNamHocHienTai(),
         kyDanhGia: kpiKyVal(),

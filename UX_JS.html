@@ -1,0 +1,103 @@
+<script>
+  // Session-only summaries. No student or employee data is persisted.
+  var uxPage = '', uxStates = {}, uxStaffEdited = false;
+  var uxSupplyFields = ['dvTenMH','dvDVT','dvSoLuong','dvDonGia','dvGhiChu'];
+  function uxEl(id) { return document.getElementById(id); }
+
+  function uxDirty(id) {
+    switch (id) {
+      case 'cshsPage':
+        return !!document.querySelector('#tab-nhap .chip.selected') ||
+          Array.from(document.querySelectorAll('#tab-nhap textarea')).some(el => el.value.trim());
+      case 'trucCongPage': return tcCoThayDoiChuaLuu();
+      case 'nhanSuPage': return uxStaffEdited;
+      case 'trongTruaPage': return ttCoThayDoiChuaLuu();
+      case 'dnvtPage':
+        return dvDanhSachCho.length > 0 || uxSupplyFields.some(key => uxEl(key).value.trim()) ||
+          (uxEl('dvBudgetInput').style.display !== 'none' &&
+           Number(uxEl('dvBudgetInput').value) !== Number(dvNganSachHienTai?.budget || 0));
+      case 'kpiPage': return kpiDoiChuaLuu;
+      default: return false;
+    }
+  }
+
+  function uxRender() {
+    var ids = Object.keys(uxStates);
+    var pending = ids.filter(uxDirty);
+    uxEl('visitedCount').textContent = ids.length;
+    uxEl('draftCount').textContent = pending.length;
+    uxEl('errorCount').textContent = ids.filter(id => uxStates[id].kind === 'error').length;
+    document.querySelectorAll('.menu-card').forEach(card => {
+      var id = card.getAttribute('aria-controls');
+      var note = pending.includes(id) ? 'Chưa lưu' : uxStates[id]?.kind === 'error' ? 'Có lỗi' : '';
+      card.querySelector('small').textContent = note;
+    });
+    var status = uxEl('moduleStatus');
+    var state = uxStates[uxPage];
+    status.dataset.kind = state?.kind || '';
+    var message = [pending.includes(uxPage) ? 'Có thay đổi chưa lưu' : '', state?.message]
+      .filter(Boolean).join(' · ');
+    if (status.textContent !== message) status.textContent = message;
+    uxEl('globalSelectNamHoc').disabled = ids.some(id => uxStates[id].kind === 'saving');
+    document.querySelectorAll('.nav-item,.ns-nav-btn,.dv-nav-item,.tt-nav-item,.kpi-tab').forEach(btn => {
+      btn.setAttribute('aria-pressed', btn.matches('.active,.kpi-tab-on'));
+    });
+  }
+
+  // Ignore superseded primary loads, including callbacks for a previous year.
+  function uxRequest(id, rows, success, failure) {
+    var saving = !rows;
+    var state = uxStates[id] = {
+      kind: saving ? 'saving' : 'loading',
+      message: saving ? 'Đang lưu…' : 'Đang tải dữ liệu…'
+    };
+    if (saving) uxEl(id).inert = true;
+    uxRender();
+    function finish(result, failed) {
+      if (uxStates[id] !== state) return;
+      if (saving) uxEl(id).inert = false;
+      var error = failed || !result || result.loi || result.success === false || (saving && !result.success);
+      var empty = !error && !saving && !rows(result)?.length;
+      state.kind = error ? 'error' : empty ? 'empty' : 'success';
+      state.message = error ? (saving ? 'Không thể lưu. Vui lòng thử lại.' : 'Không thể tải dữ liệu. Vui lòng mở lại mục này.') :
+        empty ? 'Chưa có dữ liệu.' : saving ? 'Đã lưu.' : 'Đã tải dữ liệu.';
+      try {
+        if (failed) failure(result);
+        else success(result);
+      } finally {
+        uxRender();
+      }
+    }
+    return google.script.run.withSuccessHandler(res => finish(res, false))
+      .withFailureHandler(err => finish(err, true));
+  }
+
+  function uxResetYear() {
+    uxStates = {};
+    uxStaffEdited = false;
+    kpiDoiChuaLuu = false;
+    uxSupplyFields.forEach(key => uxEl(key).value = '');
+    uxEl('dynamicInputsContainer').replaceChildren();
+    uxEl('lop').replaceChildren();
+    uxEl('filterLop').replaceChildren();
+    uxEl('tbNhanSuBody').replaceChildren();
+    uxEl('selectGVChon').replaceChildren();
+    document.querySelectorAll('.chips-group').forEach(group => group.replaceChildren());
+    dvRenderNganSach_(null);
+    uxRender();
+  }
+
+  document.addEventListener('input', function(event) {
+    if (event.target.closest('#dynamicInputsContainer')) uxStaffEdited = true;
+    uxRender();
+  });
+  document.addEventListener('change', uxRender);
+  document.addEventListener('click', () => queueMicrotask(uxRender));
+  window.addEventListener('beforeunload', function(event) {
+    if (Object.keys(uxStates).some(id => uxDirty(id) || uxStates[id].kind === 'saving')) {
+      event.preventDefault();
+      event.returnValue = '';
+    }
+  });
+  uxRender();
+</script>
