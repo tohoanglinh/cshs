@@ -1,0 +1,37 @@
+name: CSHS regression tests
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Calendar and service integration tests
+        run: |
+          node tests/calendar.cjs
+          node tests/integration.cjs
+      - name: Install local browser test dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/cshs-qa"
+          "$RUNNER_TEMP/cshs-qa/bin/python" -m pip install playwright==1.62.0
+          "$RUNNER_TEMP/cshs-qa/bin/python" -m playwright install --with-deps chromium
+      - name: Validate six simulated viewports
+        run: |
+          "$RUNNER_TEMP/cshs-qa/bin/python" tests/responsive.py
+      - name: Check patch whitespace
+        run: |
+          git diff --check
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            git diff --check "$(git merge-base HEAD origin/main)" HEAD
+          fi

@@ -188,7 +188,13 @@
         confirmButtonText: 'Bỏ lưu & Chuyển tuần',
         cancelButtonText: 'Ở lại Lưu'
       }).then(function(result) {
-        if (result.isConfirmed) tcTaiDuLieu();
+        if (result.isConfirmed) {
+          tcTaiDuLieu();
+        } else {
+          // Keep the week selector in sync with the table and preserved draft.
+          var firstRow = document.querySelector('#tcTableBody tr');
+          if (firstRow) document.getElementById('tcTuNgay').value = firstRow.getAttribute('data-ngay');
+        }
       });
     } else {
       tcTaiDuLieu();

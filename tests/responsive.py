@@ -100,6 +100,23 @@ with sync_playwright() as pw:
                 assert page.inner_text('#draftCount') == page.inner_text('#errorCount') == '0'
                 assert page.get_attribute('.chip', 'aria-pressed') == 'false'
                 assert page.is_enabled('#globalSelectNamHoc')
+            if i == 1:
+                # A dismissed week-change prompt must keep the selected date,
+                # rendered week and unsaved edits in sync.
+                week = page.input_value('#tcTuNgay')
+                row = page.locator('#tcTableBody tr').first
+                assert row.get_attribute('data-ngay') == week
+                page.click('#btnSua')
+                field = row.locator('.tc-select').first
+                original = field.input_value()
+                field.fill('QA draft gate')
+                page.fill('#tcTuNgay', '2026-10-05')
+                page.wait_for_function('(week) => document.querySelector("#tcTuNgay").value === week', arg=week)
+                assert row.get_attribute('data-ngay') == week
+                assert field.input_value() == 'QA draft gate'
+                field.fill(original)
+                page.click('#btnHuy')
+                assert page.is_disabled('#btnLuu')
             tabs = page.locator(':is(.bottom-nav,.tt-bottom-nav,.dv-bottom-nav,.ns-nav-bar,.kpi-tabs):visible button')
             assert tabs.count() == (0 if i == 1 else 3)
             for tab in tabs.all():
