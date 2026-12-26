@@ -109,6 +109,15 @@ jobs:
           print(f"Repository files: {len(local)}; Apps Script HEAD files: {len(remote)}.")
           if local == remote:
               print("PASS: All source files and manifest match remote HEAD.")
+              def raw_snapshot(root):
+                  return {(p.stem + ".gs" if p.suffix == ".js" else p.name): p.read_bytes()
+                          for p in pathlib.Path(root).iterdir()
+                          if p.is_file() and (p.suffix in (".gs", ".js", ".html") or p.name == "appsscript.json")}
+              raw_local, raw_remote = map(raw_snapshot, sys.argv[1:3])
+              exact = sum(raw_local[k] == raw_remote[k] for k in raw_local)
+              print(f"Byte-for-byte matching source files: {exact}/{len(raw_local)}.")
+              if exact != len(raw_local):
+                  print("Remaining matches are equivalent after newline/manifest normalization.")
           else:
               missing = sorted(local.keys() - remote.keys())
               different = sorted(k for k in local.keys() & remote.keys() if local[k] != remote[k])
