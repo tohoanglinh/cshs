@@ -55,7 +55,7 @@
       <h4 style="margin-top: 0; color: #2e7d32;">Xem và cập nhật nhân sự</h4>
 
       <div class="ns-form-group">
-        <label>Chọn nhân sự để sửa/xoá (hoặc để trống để thêm mới):</label>
+        <label for="selectGVChon">Chọn nhân sự để sửa/xoá (hoặc để trống để thêm mới):</label>
         <select id="selectGVChon" class="search-box" onchange="nsDoDuLieuVaoForm()">
           <option value="">-- Thêm nhân sự mới --</option>
         </select>
@@ -106,9 +106,9 @@
 
 <!-- THANH NÚT ĐIỀU HƯỚNG -->
 <div class="ns-nav-bar">
-  <button id="btnTabDS" class="ns-nav-btn active" onclick="nsChuyenTab('danhSach')">📋 Danh sách</button>
-  <button id="btnTabCapNhat" class="ns-nav-btn" onclick="nsChuyenTab('capNhat')">✏️ Cập nhật</button>
-  <button id="btnTabThongKe" class="ns-nav-btn" onclick="nsChuyenTab('thongKe')">📊 Thống kê</button>
+  <button id="btnTabDS" class="ns-nav-btn active" onclick="nsChuyenTab('danhSach')">Danh sách</button>
+  <button id="btnTabCapNhat" class="ns-nav-btn" onclick="nsChuyenTab('capNhat')">Cập nhật</button>
+  <button id="btnTabThongKe" class="ns-nav-btn" onclick="nsChuyenTab('thongKe')">Thống kê</button>
 </div>
 
 <?!= include('nhan_su_JS'); ?>

@@ -4,8 +4,8 @@
   <!-- TAB 1: NHẬP -->
   <div id="tab-nhap" class="tab-content active">
     <h2>Nhập báo cáo CSHS</h2>
-    <div class="form-group"><label>Ngày</label><input type="date" id="ngay"></div>
-    <div class="form-group"><label>Lớp</label><select id="lop"><option value="">Đang tải danh sách lớp...</option></select></div>
+    <div class="form-group"><label for="ngay">Ngày</label><input type="date" id="ngay"></div>
+    <div class="form-group"><label for="lop">Lớp</label><select id="lop"><option value="">Đang tải danh sách lớp...</option></select></div>
 
     <div class="section-title">Quản lý giờ ăn</div>
     <div class="chips-group" data-field="viPhamGioAn">Đang tải...</div>
@@ -40,9 +40,9 @@
   <!-- TAB 2: TRA CỨU -->
   <div id="tab-tracuu" class="tab-content">
     <h2>Tra cứu báo cáo</h2>
-    <div class="form-group"><label>Từ ngày</label><input type="date" id="filterTuNgay" onchange="bcTraCuuData()"></div>
-    <div class="form-group"><label>Đến ngày</label><input type="date" id="filterDenNgay" onchange="bcTraCuuData()"></div>
-    <div class="form-group"><label>Lớp</label><select id="filterLop" onchange="bcTraCuuData()"><option value="Tất cả lớp">Tất cả lớp</option></select></div>
+    <div class="form-group"><label for="filterTuNgay">Từ ngày</label><input type="date" id="filterTuNgay" onchange="bcTraCuuData()"></div>
+    <div class="form-group"><label for="filterDenNgay">Đến ngày</label><input type="date" id="filterDenNgay" onchange="bcTraCuuData()"></div>
+    <div class="form-group"><label for="filterLop">Lớp</label><select id="filterLop" onchange="bcTraCuuData()"><option value="Tất cả lớp">Tất cả lớp</option></select></div>
 
     <div class="action-bar">
       <span id="countText" style="font-weight: 500; font-size: 13px; color: #666;">0 báo cáo</span>
@@ -65,8 +65,8 @@
   <div id="tab-thongke" class="tab-content">
     <h2>Thống kê tổng hợp</h2>
 
-    <div class="form-group"><label>Từ ngày</label><input type="date" id="tkTuNgay" onchange="bcTaiThongKe()"></div>
-    <div class="form-group"><label>Đến ngày</label><input type="date" id="tkDenNgay" onchange="bcTaiThongKe()"></div>
+    <div class="form-group"><label for="tkTuNgay">Từ ngày</label><input type="date" id="tkTuNgay" onchange="bcTaiThongKe()"></div>
+    <div class="form-group"><label for="tkDenNgay">Đến ngày</label><input type="date" id="tkDenNgay" onchange="bcTaiThongKe()"></div>
 
     <div class="section-title">🔥 Top 5 lỗi hay gặp nhất</div>
     <div class="stat-box" id="boxTopLoi">Chọn khoảng thời gian để xem thống kê.</div>
@@ -80,9 +80,9 @@
 </div>
 
 <div class="bottom-nav">
-  <div class="nav-item active" onclick="bcChuyenTab('nhap')">📋 Nhập</div>
-  <div class="nav-item" onclick="bcChuyenTab('tracuu')">🕒 Tra cứu</div>
-  <div class="nav-item" onclick="bcChuyenTab('thongke')">📊 Thống kê</div>
+  <button type="button" class="nav-item active" onclick="bcChuyenTab('nhap')">Nhập</button>
+  <button type="button" class="nav-item" onclick="bcChuyenTab('tracuu')">Tra cứu</button>
+  <button type="button" class="nav-item" onclick="bcChuyenTab('thongke')">Thống kê</button>
 </div>
 
 <?!= include('bao_cao_JS'); ?>

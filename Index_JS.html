@@ -21,10 +21,16 @@
     });
   }
 
-  function moChucNang(pageId) {
+  var lastMenuCard;
+  function moChucNang(pageId, card) {
     anTatCaManHinh_();
     document.getElementById(pageId).style.display = 'block';
+    lastMenuCard = card;
+    document.getElementById('moduleName').textContent = card.textContent.trim();
+    document.getElementById('moduleYear').textContent = document.getElementById('globalSelectNamHoc').selectedOptions[0].textContent;
     hienHeaderToTruong(true);
+    window.scrollTo(0, 0);
+    document.querySelector('.back-home').focus();
 
     var fnName = INDEX_PAGE_INIT[pageId];
     if (fnName && typeof window[fnName] === 'function') {
@@ -36,6 +42,8 @@
     anTatCaManHinh_();
     document.getElementById('mainPage').style.display = 'block';
     hienHeaderToTruong(false);
+    window.scrollTo(0, 0);
+    if (lastMenuCard) lastMenuCard.focus();
   }
 
   function veTrangChu() {
@@ -54,7 +62,7 @@
         confirmButtonColor: '#d33',
         cancelButtonColor: '#3085d6',
         confirmButtonText: 'Thoát không lưu',
-        cancelButtonText: 'Ở lại Lưu'
+        cancelButtonText: 'Ở lại'
       }).then(function(result) {
         if (result.isConfirmed) thucHienVeTrangChu_();
       });

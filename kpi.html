@@ -2,19 +2,19 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/expr-eval/2.0.2/bundle.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 
-<div class="kpi-wrap" style="max-width:600px;margin:0 auto">
+<div class="kpi-wrap">
   <h2>Đánh giá KPI nhân viên</h2>
   <div class="kpi-tabs">
-    <button class="kpi-tab kpi-tab-on" id="kpiTabBtnNhap" onclick="kpiChonTab('nhap')">📋 Nhập</button>
-    <button class="kpi-tab" id="kpiTabBtnXuat" onclick="kpiChonTab('xuat')">📤 Xuất</button>
-    <button class="kpi-tab" id="kpiTabBtnTk" onclick="kpiChonTab('tk')">📊 Thống kê</button>
+    <button class="kpi-tab kpi-tab-on" id="kpiTabBtnNhap" onclick="kpiChonTab('nhap')">Nhập</button>
+    <button class="kpi-tab" id="kpiTabBtnXuat" onclick="kpiChonTab('xuat')">Xuất</button>
+    <button class="kpi-tab" id="kpiTabBtnTk" onclick="kpiChonTab('tk')">Thống kê</button>
   </div>
 
   <div id="kpiTabNhap">
     <div class="kpi-card">
-      <label>Nhân viên</label>
+      <label for="kpiNV">Nhân viên</label>
       <select id="kpiNV" onchange="kpiChonNV()"></select>
-      <label>Kỳ đánh giá</label>
+      <label for="kpiKy">Kỳ đánh giá</label>
       <select id="kpiKy" onchange="kpiDoiKy()"></select>
       <div id="kpiChucVu" class="kpi-muted" style="margin-top:8px"></div>
     </div>
@@ -26,13 +26,13 @@
 
   <div id="kpiTabXuat" style="display:none">
     <div class="kpi-card">
-      <label>Chức vụ</label>
+      <label for="kpiXuatCV">Chức vụ</label>
       <select id="kpiXuatCV">
         <option value="Nhân viên">Nhân viên</option>
         <option value="Nhóm trưởng">Nhóm trưởng</option>
         <option value="Tổ trưởng">Tổ trưởng</option>
       </select>
-      <label>Kỳ đánh giá</label>
+      <label for="kpiXuatKy">Kỳ đánh giá</label>
       <select id="kpiXuatKy"></select>
       <button id="kpiXuatBtn" class="kpi-luu" style="margin-top:14px" onclick="kpiXuatTatCa()">Xuất zip</button>
       <div id="kpiXuatTrangThai" class="kpi-muted" style="margin-top:10px"></div>
@@ -40,7 +40,7 @@
 
     <div class="kpi-card" style="margin-top:14px">
       <h3>Xuất excel theo khối (Nhân viên)</h3>
-      <label>Khối</label>
+      <label for="kpiKhoi">Khối</label>
       <select id="kpiKhoi">
         <option value="1">Khối 1</option>
         <option value="2">Khối 2</option>
@@ -63,9 +63,9 @@
 
   <div id="kpiTabThongKe" style="display:none">
     <div class="kpi-card">
-      <label>Từ kỳ</label>
+      <label for="kpiTkTu">Từ kỳ</label>
       <select id="kpiTkTu"></select>
-      <label>Đến kỳ</label>
+      <label for="kpiTkDen">Đến kỳ</label>
       <select id="kpiTkDen"></select>
       <button class="kpi-luu" style="margin-top:14px" onclick="kpiXemThongKe()">Xem thống kê</button>
       <button class="kpi-btn" style="margin-top:10px" onclick="kpiTinhLaiKy()">Tính lại điểm kỳ "Đến kỳ"</button>

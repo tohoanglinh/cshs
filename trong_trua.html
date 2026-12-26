@@ -7,7 +7,7 @@
 
     <div class="tt-form-row">
       <div class="tt-form-group">
-        <label>Tháng làm việc</label>
+        <label for="ttThang">Tháng làm việc</label>
         <input type="month" id="ttThang" onchange="ttDoiThang()">
       </div>
     </div>
@@ -17,17 +17,17 @@
       <div class="tt-holiday-body">
         <div class="tt-form-row">
           <div class="tt-form-group">
-            <label>Nghỉ từ ngày</label>
+            <label for="ttNghiTu">Nghỉ từ ngày</label>
             <input type="date" id="ttNghiTu" onchange="ttNghiDongBoDen()">
           </div>
           <div class="tt-form-group">
-            <label>Đến ngày</label>
+            <label for="ttNghiDen">Đến ngày</label>
             <input type="date" id="ttNghiDen">
           </div>
         </div>
         <div class="tt-form-row">
           <div class="tt-form-group">
-            <label>Lý do (không bắt buộc)</label>
+            <label for="ttNghiLyDo">Lý do (không bắt buộc)</label>
             <input type="text" id="ttNghiLyDo" placeholder="VD: Nghỉ lễ Quốc khánh">
           </div>
         </div>
@@ -38,11 +38,11 @@
 
     <div class="tt-form-row">
       <div class="tt-form-group">
-        <label>Từ ngày</label>
+        <label for="ttTuNgay">Từ ngày</label>
         <input type="date" id="ttTuNgay" onchange="ttDoiKhoangNgayCoXacNhan()">
       </div>
       <div class="tt-form-group">
-        <label>Đến ngày</label>
+        <label for="ttDenNgay">Đến ngày</label>
         <input type="date" id="ttDenNgay" onchange="ttDoiKhoangNgayCoXacNhan()">
       </div>
     </div>
@@ -52,16 +52,16 @@
       <div class="tt-section-title">➕ Thêm người trông trưa cho <span id="ttKhoangNgayHienThi"></span></div>
       <div class="tt-form-row">
         <div class="tt-form-group" style="flex: 1.6;">
-          <label>Họ và tên</label>
+          <label for="ttHoTen">Họ và tên</label>
           <input type="text" id="ttHoTen" list="dsHoTenTT" placeholder="Chọn hoặc gõ tên..." oninput="ttTuDongDienBoPhan()">
           <datalist id="dsHoTenTT"></datalist>
         </div>
         <div class="tt-form-group">
-          <label>Bộ phận</label>
+          <label for="ttBoPhan">Bộ phận</label>
           <input type="text" id="ttBoPhan" placeholder="Tự động điền">
         </div>
         <div class="tt-form-group">
-          <label>Lớp trông</label>
+          <label for="ttLop">Lớp trông</label>
           <input type="text" id="ttLop" list="dsLopTT" placeholder="VD: 4A1">
           <datalist id="dsLopTT"></datalist>
         </div>
@@ -100,7 +100,7 @@
     <h2>📊 Tổng quan trông trưa theo tháng</h2>
     <div class="tt-form-row">
       <div class="tt-form-group">
-        <label>Tháng</label>
+        <label for="ttTkThang">Tháng</label>
         <input type="month" id="ttTkThang" onchange="ttTaiThongKe()">
       </div>
     </div>
@@ -111,9 +111,9 @@
 
 <!-- Navigation Bar -->
 <div class="tt-bottom-nav">
-  <div class="tt-nav-item active" onclick="ttChuyenTab('nhap')">📋 Nhập</div>
-  <div class="tt-nav-item" onclick="ttChuyenTab('tracuu')">🕒 Tra cứu</div>
-  <div class="tt-nav-item" onclick="ttChuyenTab('thongke')">📊 Thống kê</div>
+  <button type="button" class="tt-nav-item active" onclick="ttChuyenTab('nhap')">Nhập</button>
+  <button type="button" class="tt-nav-item" onclick="ttChuyenTab('tracuu')">Tra cứu</button>
+  <button type="button" class="tt-nav-item" onclick="ttChuyenTab('thongke')">Thống kê</button>
 </div>
 
 <?!= include('trong_trua_JS'); ?>
