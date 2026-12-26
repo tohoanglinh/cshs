@@ -38,30 +38,18 @@ jobs:
           mkdir -p "$HOME" "$stage/remote"
           printf '%s' "$CLASP_CREDENTIALS" > "$HOME/.clasprc.json"
           unset CLASP_CREDENTIALS
-          profile=$(python3 - "$HOME/.clasprc.json" <<'PY'
+          python3 - "$HOME/.clasprc.json" <<'PY'
           import json, sys
           try:
-              tokens = json.load(open(sys.argv[1]))["tokens"]
-              valid = [name for name, token in tokens.items() if isinstance(token, dict) and token.get("refresh_token")]
-              if "default" in valid:
-                  print("default")
-              elif "finance-ci" in valid:
-                  print("finance-ci")
-              elif len(valid) == 1:
-                  print(valid[0])
-              else:
+              token = json.load(open(sys.argv[1]))["tokens"]["cshs-ci"]
+              if not isinstance(token, dict) or not token.get("refresh_token"):
                   raise ValueError()
           except Exception:
-              sys.exit("Invalid or ambiguous clasp 3.x credentials: expected a profile with a refresh token.")
+              sys.exit("Invalid credentials: expected cshs-ci profile with a refresh token.")
+          print("Credential profile: cshs-ci.")
           PY
-          )
-          if [[ "$profile" == default ]]; then
-            echo 'Credential profile: default (matches deployment workflow).'
-          else
-            echo 'Credential profile: named (deployment workflow must select this profile).'
-          fi
           cd "$stage/remote"
-          if ! clasp --user "$profile" clone-script "$GAS_SCRIPT_ID" >"$stage/clasp.log" 2>&1; then
+          if ! clasp --user cshs-ci clone-script "$GAS_SCRIPT_ID" >"$stage/clasp.log" 2>&1; then
             echo '::error::Read-only Apps Script access failed.'
             python3 - "$stage/clasp.log" <<'PY'
           import pathlib, sys
