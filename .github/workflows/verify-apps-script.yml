@@ -66,17 +66,26 @@ jobs:
             python3 - "$stage/clasp.log" <<'PY'
           import pathlib, sys
           m = pathlib.Path(sys.argv[1]).read_text(errors="replace").lower()
-          for terms, reason in [
-              (("invalid_grant", "invalid grant", "unauthenticated", "invalid credentials"), "Google authorization invalid or expired."),
-              (("insufficient", "forbidden", "permission", "denied"), "Google denied access or required OAuth scope is missing."),
-              (("not found", "404"), "Project not found or inaccessible."),
-              (("disabled", "not been used"), "Check that Apps Script API is enabled."),
-          ]:
-              if any(t in m for t in terms):
-                  print(reason)
-                  break
-          else:
-              print("Other clasp error; raw output suppressed for security.")
+          signatures = [
+              (("access_token_scope_insufficient", "insufficient authentication scopes", "insufficient scope", "insufficientpermissions", "insufficient permission"), "OAuth scope insufficient"),
+              (("service_disabled", "not been used", "api is disabled", "api has not been enabled", "enable the apps script api"), "Apps Script API disabled"),
+              (("invalid_grant", "invalid grant", "unauthenticated", "invalid credentials"), "Google authorization invalid or expired"),
+              (("not found", "404"), "Google project not found or inaccessible"),
+              (("permission_denied", "permission denied", "caller does not have permission", "access denied", "forbidden", "403"), "Google permission denied"),
+              (("user has not enabled", "user settings", "script.google.com/home/usersettings"), "User-level Apps Script API setting"),
+              (("access blocked", "admin_policy_enforced", "access_denied", "org_internal"), "Google account or organization access restriction"),
+              (("not authorized", "not have access", "does not have access"), "Project access not authorized"),
+          ]
+          matches = [reason for terms, reason in signatures if any(t in m for t in terms)]
+          print("Diagnostic categories: " + ("; ".join(matches) if matches else "Other clasp error; raw output suppressed."))
+          # Only report fixed flags; never expose the private log or tokens.
+          import re
+          codes = sorted(set(re.findall(r"\\b(?:400|401|403|404|429|500|503)\\b", m)))
+          if codes:
+              print("Observed HTTP/status markers: " + ", ".join(codes))
+          allowed = ("permission", "scope", "denied", "forbidden", "unauthorized", "invalid", "authentication", "access", "api", "disabled", "enable", "project", "script", "credentials", "not", "found", "google", "token", "user", "policy", "restricted", "request", "error")
+          terms = set(re.findall(r"[a-z_]+", m))
+          print("Diagnostic markers: " + ", ".join(x for x in allowed if x in terms))
           PY
             exit 1
           fi
