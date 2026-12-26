@@ -26,6 +26,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
+      - name: Check calendar, write guards, syntax and manifest
+        run: node tests/calendar.cjs
       - run: npm install --global --no-audit --no-fund @google/clasp@3.4.1
       - name: Validate and upload HEAD
         env:

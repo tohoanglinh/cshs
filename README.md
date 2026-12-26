@@ -1,9 +1,16 @@
-# Hướng dẫn thiết lập cấu trúc mới (1 file Google Sheet / năm học)
+# CSHS · Thiết lập hệ thống chăm sóc học sinh
 
-## 1. Tạo file Google Sheet cho từng năm học
+Hệ thống chạy trên Google Apps Script V8 theo giờ Việt Nam. Mỗi năm học dùng một tệp Google Sheets riêng cho sáu chức năng. Nếu dự án đã chạy, chỉ cần chuẩn bị tệp cho năm mới và thêm thuộc tính tương ứng.
 
-Tạo 2 file Google Sheet mới (không cần để trong folder đặc biệt nào, để đâu
-cũng được vì hệ thống tra theo ID chứ không dò theo tên/folder):
+- [Triển khai, chạy kiểm thử và khôi phục](DEPLOYMENT.md)
+- [Thiết lập phiếu vật tư](HUONG_DAN_TICH_HOP_DNVT.md)
+- [Cấu trúc mã nguồn](CODEBASE_MAP.md)
+
+Với môi trường thử nghiệm mới, dùng dự án Apps Script và bảng tính riêng chứa dữ liệu giả. Sao chép toàn bộ tệp `.gs`, `.html` và `appsscript.json` ở thư mục gốc, giữ nguyên tên. Chọn **Deploy → Test deployments → Web app** để lấy URL `/dev`. Không đổi thông tin kết nối của hệ thống đang sử dụng để chạy thử.
+
+## 1. Tạo bảng tính
+
+Tạo một tệp cho mỗi năm cần sử dụng. Ví dụ dưới đây minh họa hai năm học.
 
 | Tên file gợi ý     | Mã năm học dùng trong hệ thống |
 |---------------------|-------------------------------|
@@ -72,6 +79,12 @@ theo vị trí cột, không theo tên tiêu đề):
 
 → Copy nguyên dữ liệu từ sheet `DanhMucLoi` cũ sang, giữ nguyên thứ tự cột.
 
+### Vật tư và KPI
+
+- Sao chép tab `Template_DNVT` từ mẫu đã kiểm tra. Giữ nguyên [nhãn và thứ tự cột](HUONG_DAN_TICH_HOP_DNVT.md). Hệ thống tạo phiếu theo tháng khi lưu.
+- Trong `DSGV`, thêm các cột `Họ tên`, `Mã nhân viên` và `Chức vụ`. Dùng mã riêng cho từng người. KPI bỏ qua dòng thiếu mã. Các chức vụ được hỗ trợ gồm `Nhân viên`, `Nhóm trưởng` và `Tổ trưởng`.
+- Hệ thống có thể tự tạo tab `NgayNghiTrongTrua` khi tải ngày nghỉ. Ngay cả khi chỉ mở giao diện, hãy dùng bản thử nghiệm nếu cần cách ly dữ liệu thật.
+
 ## 3. Khai báo ID file vào Script Properties
 
 Vào Apps Script Editor của project → biểu tượng ⚙️ **Project Settings** (góc
@@ -89,25 +102,17 @@ ngày 01/09 và kết thúc ngày 31/08. Ứng dụng ưu tiên năm hiện tạ
 sau đó là năm tiếp theo hoặc năm gần nhất trong quá khứ. Khi đổi năm, dữ liệu
 chưa lưu sẽ bị xóa sau khi xác nhận.
 
-## 4. Quyền truy cập
+## 4. Cấp quyền và khởi tạo KPI
 
-Vì `SpreadsheetApp.openById()` chỉ cần file đó cùng thuộc quyền truy cập của
-tài khoản chạy script (thường là chính bạn, nếu bạn là người deploy web app
-"Execute as: Me"), bạn **không cần chia sẻ quyền gì thêm** miễn là các file
-năm học cũng thuộc cùng tài khoản Google với người triển khai web app.
+Theo [cấu hình](appsscript.json), ứng dụng chạy bằng tài khoản triển khai (`USER_DEPLOYING`) với phạm vi truy cập `MYSELF`. Kiểm tra cài đặt thực tế của bản triển khai. Tài khoản này cần quyền chỉnh sửa bảng tính và phải cấp các quyền Google Sheets, Drive và yêu cầu bên ngoài khi ứng dụng yêu cầu. Người thử nghiệm `/dev` cần quyền chỉnh sửa dự án Apps Script.
 
-## 5. Dữ liệu cũ
+Sau khi lưu thuộc tính, tải lại trang và kiểm tra năm mặc định. Trong Apps Script, chạy `kpiSetupSheets` một lần cho năm cần khởi tạo. **Khi chạy không có tham số, hàm dùng năm mặc định của máy chủ**, kể cả khi bạn vừa chọn năm khác trên trang web. Với năm khác, gọi hàm với mã cụ thể, ví dụ `kpiSetupSheets("2728")`, từ một hàm thiết lập trong bản sao dự án riêng có quyền truy cập đúng tệp. Kiểm tra bốn tab `KPI_Logs`, `KPI_TH_NV`, `KPI_TH_NT` và `KPI_TH_TT`. Hàm chỉ thêm tiêu đề cho tab trống.
 
-Bạn đã xác nhận sẽ tự copy tay dữ liệu cũ (từ các sheet `BaoCao`, `DSGV_2627`,
-`DSGV_2526`, `TrucCong_2627`... trong file container hiện tại) sang đúng tab
-tương ứng ở 2 file mới. Vài lưu ý khi copy tay:
-- Cột "Ngày" nên copy dạng text `yyyy-MM-dd` hoặc để Google Sheets tự nhận
-  diện là Date — cả 2 cách hệ thống đều đọc được (dùng `new Date(...)`).
-- Với `BaoCao`: hiện dữ liệu cũ đang gộp chung mọi năm học vào 1 sheet, bạn
-  cần tự lọc theo cột "Ngày" để tách đúng report nào thuộc năm học nào trước
-  khi dán vào từng file.
+## 5. Chuyển dữ liệu và kiểm tra
 
-## 6. Sau khi hoàn tất
+1. Sao lưu tệp cũ. Lọc dữ liệu theo ngày từ 01/09 đến hết 31/08 rồi sao chép từng năm sang đúng tệp. Giữ định dạng ngày và các số 0 đầu mã nhân viên.
+2. Đối chiếu tiêu đề, số dòng và một số ngày ở đầu và cuối năm. Kiểm tra các lớp trong `DSGV` và mở cả sáu chức năng.
+3. Kiểm tra các thẻ trên trang chủ. Số mục đã mở, chưa lưu và có lỗi chỉ phản ánh phiên hiện tại. Về trang chủ giữ bản nháp trong bộ nhớ. Lưu trước khi tải lại, đóng trang hoặc xác nhận đổi năm.
+4. Nếu danh sách năm trống, kiểm tra tên thuộc tính, hai năm liên tiếp và giá trị ID. Nếu năm xuất hiện nhưng tải thất bại, kiểm tra quyền mở tệp và tên tab.
 
-Deploy lại Web App (Deploy → Manage deployments → Edit → New version) để áp
-dụng code mới.
+Thay đổi Script Properties có hiệu lực khi tải lại trang. Không cần tạo phiên bản `/exec` mới. Xem [quy trình kiểm thử và triển khai](DEPLOYMENT.md) khi thay đổi mã nguồn.
