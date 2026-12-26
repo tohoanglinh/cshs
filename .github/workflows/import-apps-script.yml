@@ -152,8 +152,9 @@ jobs:
           # Use the original runner home for git's existing checkout authentication.
           export HOME="$runner_home"
           cd "$repo"
-          # Stage source extensions at the root only; preserve workflows, docs and other files.
-          git add -A -- ':/*.gs' ':/*.js' ':/*.html' appsscript.json
+          # The checkout was clean and only root-level source files were changed.
+          # Stage changes and fail closed if any non-source path is present.
+          git add -A
           python3 - <<'PY'
           import pathlib, subprocess, sys
           paths = subprocess.check_output(["git", "diff", "--cached", "--name-only", "-z"]).decode().split("\0")
