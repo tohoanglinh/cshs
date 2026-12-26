@@ -139,6 +139,9 @@ with sync_playwright() as pw:
         check()
         page.evaluate("requests.nsLayDanhSach.ok({headers:['Old'],data:[['Stale']]})")
         assert 'Stale' not in page.text_content('#tbNhanSuBody')
+        # The report result contains row indices tied to the previous year.
+        page.evaluate("requests.bcLayDanhSach.ok([{rowIndex:2,lop:'QA stale report'}])")
+        assert 'QA stale report' not in page.text_content('#listBaoCao')
         assert page.inner_text('#visitedCount') == '0'
         print(width, height, 'passed')
         page.close()
