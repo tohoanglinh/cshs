@@ -8,6 +8,17 @@ Hệ thống chạy trên Google Apps Script V8 theo giờ Việt Nam. Mỗi nă
 
 Với môi trường thử nghiệm mới, dùng dự án Apps Script và bảng tính riêng chứa dữ liệu giả. Sao chép toàn bộ tệp `.gs`, `.html` và `appsscript.json` ở thư mục gốc, giữ nguyên tên. Chọn **Deploy → Test deployments → Web app** để lấy URL `/dev`. Không đổi thông tin kết nối của hệ thống đang sử dụng để chạy thử.
 
+Để kiểm thử xuất KPI mà không sao chép mẫu thật, chỉ trong dự án QA đặt
+`KPI_EXPORT_TEMPLATE_SOURCE=YEAR_WORKBOOK` trong Script Properties. Tạo ba tab mẫu giả
+`KPI_Mau_NV`, `KPI_Mau_NT`, `KPI_Mau_TT` ngay trong bảng tính năm học QA (đúng vị trí
+ô/dòng trong `KPI_MAU_XUAT`), và tab `KPI_Final` chỉ chứa nhân sự giả. Khi đã đặt
+chế độ này, thiếu mẫu là lỗi và hệ thống không dùng mẫu thật. Không đặt thuộc tính
+này cho dự án đang vận hành nếu muốn giữ các mẫu hiện có.
+
+File xuất KPI tạm được đặt tên và đánh dấu theo ID của dự án Apps Script; chỉ
+các file do chính dự án đó tạo mới có thể được thu dọn tự động. File tạm cũ
+không có dấu nhận diện sẽ không bị xóa tự động.
+
 ## 1. Tạo bảng tính
 
 Tạo một tệp cho mỗi năm cần sử dụng. Ví dụ dưới đây minh họa hai năm học.
