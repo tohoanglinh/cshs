@@ -1,0 +1,116 @@
+name: Verify Apps Script access (read only)
+on:
+  push:
+    branches: [feature/auto-deploy]
+    paths:
+      - .github/workflows/verify-apps-script.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/feature/auto-deploy'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Install clasp
+        run: npm install --global --no-audit --no-fund @google/clasp@3.4.1
+      - name: Read project and compare with GitHub
+        env:
+          GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
+          CLASP_CREDENTIALS: ${{ secrets.CLASP_CREDENTIALS }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ -n "$GAS_SCRIPT_ID" ]] || { echo '::error::Missing GAS_SCRIPT_ID'; exit 1; }
+          [[ -n "$CLASP_CREDENTIALS" ]] || { echo '::error::Missing CLASP_CREDENTIALS'; exit 1; }
+          echo 'Both required secrets are present.'
+          [[ "$GAS_SCRIPT_ID" =~ ^[A-Za-z0-9_-]+$ ]] || { echo '::error::Expected an Apps Script ID, not a URL.'; exit 1; }
+          stage=$(mktemp -d)
+          trap 'rm -rf "$stage"' EXIT
+          export HOME="$stage/home"
+          mkdir -p "$HOME" "$stage/remote"
+          printf '%s' "$CLASP_CREDENTIALS" > "$HOME/.clasprc.json"
+          unset CLASP_CREDENTIALS
+          profile=$(python3 - "$HOME/.clasprc.json" <<'PY'
+          import json, sys
+          try:
+              tokens = json.load(open(sys.argv[1]))["tokens"]
+              valid = [name for name, token in tokens.items() if isinstance(token, dict) and token.get("refresh_token")]
+              if "default" in valid:
+                  print("default")
+              elif "finance-ci" in valid:
+                  print("finance-ci")
+              elif len(valid) == 1:
+                  print(valid[0])
+              else:
+                  raise ValueError()
+          except Exception:
+              sys.exit("Invalid or ambiguous clasp 3.x credentials: expected a profile with a refresh token.")
+          PY
+          )
+          if [[ "$profile" == default ]]; then
+            echo 'Credential profile: default (matches deployment workflow).'
+          else
+            echo 'Credential profile: named (deployment workflow must select this profile).'
+          fi
+          cd "$stage/remote"
+          if ! clasp --user "$profile" clone-script "$GAS_SCRIPT_ID" >"$stage/clasp.log" 2>&1; then
+            echo '::error::Read-only Apps Script access failed.'
+            python3 - "$stage/clasp.log" <<'PY'
+          import pathlib, sys
+          m = pathlib.Path(sys.argv[1]).read_text(errors="replace").lower()
+          for terms, reason in [
+              (("invalid_grant", "invalid grant", "unauthenticated", "invalid credentials"), "Google authorization invalid or expired."),
+              (("insufficient", "forbidden", "permission", "denied"), "Google denied access or required OAuth scope is missing."),
+              (("not found", "404"), "Project not found or inaccessible."),
+              (("disabled", "not been used"), "Check that Apps Script API is enabled."),
+          ]:
+              if any(t in m for t in terms):
+                  print(reason)
+                  break
+          else:
+              print("Other clasp error; raw output suppressed for security.")
+          PY
+            exit 1
+          fi
+          echo 'Read-only Apps Script authorization succeeded.'
+          python3 - "$GITHUB_WORKSPACE" "$stage/remote" <<'PY'
+          import json, pathlib, sys
+          def snapshot(root, remote=False):
+              files = {}
+              for p in pathlib.Path(root).iterdir():
+                  if not p.is_file() or not (p.suffix in (".gs", ".html", ".js") or p.name == "appsscript.json"):
+                      continue
+                  key = p.stem + ".gs" if p.suffix == ".js" else p.name
+                  if key in files:
+                      sys.exit("Duplicate logical source filename.")
+                  value = p.read_text(encoding="utf-8").rstrip("\n")
+                  files[key] = json.loads(value) if key == "appsscript.json" else value
+              if remote:
+                  # clone-script should produce only source and its local project config.
+                  unexpected = [p for p in pathlib.Path(root).rglob("*") if p.is_file() and (p.parent != pathlib.Path(root) or (p.name != ".clasp.json" and p.suffix not in (".gs", ".js", ".html") and p.name != "appsscript.json"))]
+                  if unexpected:
+                      sys.exit("Unexpected remote file inventory; reconcile before deployment.")
+              return files
+          local, remote = snapshot(sys.argv[1]), snapshot(sys.argv[2], True)
+          print(f"Repository files: {len(local)}; Apps Script HEAD files: {len(remote)}.")
+          if local == remote:
+              print("PASS: All source files and manifest match remote HEAD.")
+          else:
+              missing = sorted(local.keys() - remote.keys())
+              different = sorted(k for k in local.keys() & remote.keys() if local[k] != remote[k])
+              if missing:
+                  print("Repository files missing remotely: " + ", ".join(missing))
+              if different:
+                  print("Files with different content: " + ", ".join(different))
+              print(f"Files available only remotely: {len(remote.keys() - local.keys())}.")
+              sys.exit("Source mismatch: do not deploy until reconciled.")
+          PY
+          echo 'Verification complete; no Apps Script source, deployments, properties or spreadsheet data were written.'
