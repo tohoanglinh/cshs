@@ -117,6 +117,15 @@ with sync_playwright() as pw:
                 field.fill(original)
                 page.click('#btnHuy')
                 assert page.is_disabled('#btnLuu')
+            if i == 2:
+                # Input events (paste, touch keyboards and clearing) must filter
+                # without requiring a physical key-release event.
+                page.fill('#inputSearch', 'no matching QA employee')
+                assert 'Chưa có dữ liệu.' in page.inner_text('#tbNhanSuBody')
+                page.fill('#inputSearch', 'QA Alpha')
+                assert 'QA Alpha' in page.inner_text('#tbNhanSuBody')
+                page.fill('#inputSearch', '')
+                assert 'QA Alpha' in page.inner_text('#tbNhanSuBody')
             tabs = page.locator(':is(.bottom-nav,.tt-bottom-nav,.dv-bottom-nav,.ns-nav-bar,.kpi-tabs):visible button')
             assert tabs.count() == (0 if i == 1 else 3)
             for tab in tabs.all():
