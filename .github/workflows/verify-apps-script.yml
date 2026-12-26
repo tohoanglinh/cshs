@@ -18,6 +18,12 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
+      - name: Validate source syntax and manifest
+        run: |
+          set -euo pipefail
+          for f in *.gs; do node --check < "$f"; done
+          node -e 'JSON.parse(require("fs").readFileSync("appsscript.json","utf8"))'
+          echo 'Server-side source syntax and manifest validated.'
       - name: Install clasp
         run: npm install --global --no-audit --no-fund @google/clasp@3.4.1
       - name: Read project and compare with GitHub
