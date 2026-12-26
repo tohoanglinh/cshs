@@ -1,0 +1,160 @@
+name: Isolated Phase 8 QA HEAD
+on:
+  push:
+    branches: [qa/isolated-phase8]
+    paths:
+      - .github/workflows/isolated-phase8.yml
+permissions:
+  contents: read
+concurrency:
+  group: cshs-isolated-phase8
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/qa/isolated-phase8' && vars.GAS_AUTO_DEPLOY == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Check calendar, write guards, syntax and manifest
+        run: node tests/calendar.cjs
+      - name: Check six services with synthetic spreadsheet data
+        run: node tests/integration.cjs
+      - run: npm install --global --no-audit --no-fund @google/clasp@3.4.1
+      - name: Validate and upload HEAD
+        env:
+          GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
+          CLASP_CREDENTIALS: ${{ secrets.CLASP_CREDENTIALS }}
+          QA_TARGET_SHA256: cde0c3b12a6e7ef8bbce03811ee6a817d1c713e7eb326c35ddba850b81a7c224
+        run: |
+          set -euo pipefail
+          test -n "$GAS_SCRIPT_ID"
+          test -n "$CLASP_CREDENTIALS"
+          umask 077
+          [[ "$GAS_SCRIPT_ID" =~ ^[A-Za-z0-9_-]+$ ]] || { echo '::error::Invalid Apps Script ID.'; exit 1; }
+          stage=$(mktemp -d)
+          trap 'rm -rf "$stage"' EXIT
+          export HOME="$stage/home"
+          mkdir -p "$HOME" "$stage/source"
+          printf '%s' "$CLASP_CREDENTIALS" > "$HOME/.clasprc.json"
+          unset CLASP_CREDENTIALS
+          node -e 'try { const token=JSON.parse(require("fs").readFileSync(process.env.HOME+"/.clasprc.json","utf8")).tokens["cshs-ci"]; if (!token?.refresh_token) throw Error(); } catch { console.error("Missing valid cshs-ci profile"); process.exit(1); }'
+          # Resolve the newly created QA script by fingerprint without exposing project IDs.
+          if ! clasp --user cshs-ci list-scripts >"$stage/scripts.log" 2>&1; then
+            echo '::error::Unable to list QA script projects; no upload performed.'
+            exit 1
+          fi
+          QA_SCRIPT_ID=$(python3 - "$stage/scripts.log" <<'PYID'
+          import hashlib, os, pathlib, re, sys
+          candidates = set(re.findall(r"[A-Za-z0-9_-]{30,}", pathlib.Path(sys.argv[1]).read_text(errors="replace")))
+          matches = [s for s in candidates if hashlib.sha256(s.encode()).hexdigest() == os.environ["QA_TARGET_SHA256"]]
+          if len(matches) != 1 or matches[0] == os.environ["GAS_SCRIPT_ID"]:
+              sys.exit("Isolated QA script was not uniquely resolved or is production; upload blocked.")
+          print(matches[0])
+          PYID
+          )
+          export QA_SCRIPT_ID
+          test -n "$QA_SCRIPT_ID"
+          test "$QA_SCRIPT_ID" != "$GAS_SCRIPT_ID"
+          echo 'Verified isolated QA target distinct from production.'
+          for f in *.gs; do node --check < "$f"; done
+          node -e 'JSON.parse(require("fs").readFileSync("appsscript.json","utf8"))'
+          cp -- *.gs *.html appsscript.json "$stage/source/"
+          mkdir "$stage/remote" "$stage/post"
+          node -e 'require("fs").writeFileSync(process.argv[1],JSON.stringify({scriptId:process.env.QA_SCRIPT_ID,rootDir:"."}))' "$stage/source/.clasp.json"
+          # Compare current HEAD to the intended source or the preceding GitHub
+          # commit. Do not overwrite unreviewed edits in the Apps Script editor.
+          if ! (cd "$stage/remote"; clasp --user cshs-ci clone-script "$QA_SCRIPT_ID") >"$stage/clasp.log" 2>&1; then
+            echo '::error::Pre-deployment read failed; no upload performed.'
+            exit 1
+          fi
+          cat >"$stage/compare.py" <<'PY'
+          import json, os, pathlib, re, subprocess, sys
+          def key(name):
+              p = pathlib.PurePosixPath(name)
+              if len(p.parts) != 1 or name.startswith("."):
+                  return None
+              return p.stem + ".gs" if p.suffix == ".js" else name if p.suffix in (".gs", ".html") or name == "appsscript.json" else None
+          def normalize(name, data):
+              value = data.decode("utf-8").replace("\r\n", "\n").rstrip("\n")
+              return json.loads(value) if name == "appsscript.json" else value
+          def snapshot(root):
+              out = {}
+              for p in pathlib.Path(root).iterdir():
+                  if p.name == ".clasp.json" and p.is_file():
+                      continue
+                  name = key(p.name)
+                  if not p.is_file() or not name or name in out:
+                      sys.exit("Unexpected source inventory; deployment blocked.")
+                  out[name] = normalize(name, p.read_bytes())
+              if "appsscript.json" not in out:
+                  sys.exit("Missing source manifest; deployment blocked.")
+              return out
+          def is_blank_project(remote):
+              code = [v for k,v in remote.items() if k.endswith(".gs")]
+              return len(remote) == 2 and len(code) == 1 and re.fullmatch(r"\s*function\s+myFunction\s*\(\s*\)\s*\{\s*\}\s*", code[0])
+          mode, expected_dir, remote_dir = sys.argv[1:]
+          expected, remote = snapshot(expected_dir), snapshot(remote_dir)
+          if mode == "pre":
+              if remote == expected:
+                  print(f"Pre-deployment check passed: Apps Script HEAD matches intended GitHub source ({len(expected)} files).")
+              elif is_blank_project(remote):
+                  print(f"Pre-deployment check passed: Separate QA script contains only the default blank starter and manifest.")
+              else:
+                  sys.exit("Apps Script HEAD has unreviewed changes; deployment blocked.")
+          elif mode == "post":
+              if remote != expected:
+                  sys.exit("Post-deployment comparison failed: source mismatch.")
+              print(f"Verified HEAD upload: {len(expected)}/{len(remote)} source files and manifest match GitHub.")
+          else:
+              sys.exit("Invalid comparison mode.")
+          PY
+          python3 "$stage/compare.py" pre "$stage/source" "$stage/remote"
+          test "$QA_SCRIPT_ID" != "$GAS_SCRIPT_ID"
+          cd "$stage/source"
+          if ! clasp --user cshs-ci push --force >"$stage/clasp.log" 2>&1; then
+            echo '::error::CSHS upload failed; raw clasp logs withheld for security.'
+            python3 - "$stage/clasp.log" <<'PY'
+          import pathlib, re, sys
+          m = pathlib.Path(sys.argv[1]).read_text(errors="replace").lower()
+          checks = [
+              (("access_token_scope_insufficient", "insufficient authentication scopes", "insufficient scope", "insufficientpermissions", "insufficient permission"), "OAuth scope insufficient"),
+              (("user has not enabled the apps script api", "script api not enabled", "script api is not enabled", "service_disabled", "not been used", "api is disabled", "api has not been enabled"), "Apps Script API disabled — enable at https://script.google.com/home/usersettings using the CSHS account"),
+              (("invalid_grant", "invalid grant", "unauthenticated", "invalid credentials"), "Authorization invalid or expired"),
+              (("permission_denied", "permission denied", "caller does not have permission", "access denied", "forbidden", "403"), "Google permission denied"),
+              (("not found", "404"), "Project or resource not found"),
+              (("syntax error", "syntaxerror", "parse error", "unexpected token"), "Apps Script syntax validation failed"),
+              (("path.traversal", "escapes project", "outside", "symlink", "rootdir", "root directory", "securityerror"), "Local project path rejected"),
+              (("manifest", "appsscript.json"), "Manifest or source inventory rejected"),
+              (("unknown option", "unknown command", "unrecognized option"), "Clasp command rejected"),
+              (("no local files", "no files", "no source files"), "Clasp found no source files"),
+              (("rate limit", "quota", "429", "resource_exhausted"), "Google API quota or rate limit"),
+              (("invalid_argument", "invalid argument", "bad request", "400"), "Google rejected request"),
+              (("timeout", "econnreset", "enotfound", "temporarily unavailable"), "Network or service failure"),
+          ]
+          matches = [label for terms, label in checks if any(t in m for t in terms)]
+          print("Diagnostic categories: " + ("; ".join(matches) if matches else "Other clasp failure"))
+          codes = sorted(set(re.findall(r"\b(?:400|401|403|404|429|500|503)\b", m)))
+          if codes:
+              print("Status markers: " + ", ".join(codes))
+          line = re.search(r"\bline\s*[:=]?\s*(\d{1,5})\b", m)
+          if line:
+              print("Possible source line: " + line.group(1))
+          allow = ("error", "failed", "invalid", "request", "response", "project", "script", "file", "files", "local", "remote", "root", "directory", "path", "permission", "authentication", "authorization", "scope", "token", "manifest", "syntax", "server", "api", "push", "force", "unknown", "internal", "empty", "unsupported", "cannot", "undefined", "typeerror", "referenceerror", "enoent", "eacces", "gaxioserror", "aborted", "conflict", "disabled", "not", "allowed", "denied", "content", "json", "timeout")
+          words = set(re.findall(r"[a-z_]+", m))
+          print("Diagnostic markers: " + ", ".join(x for x in allow if x in words))
+          PY
+            exit 1
+          fi
+          if ! (cd "$stage/post"; clasp --user cshs-ci clone-script "$QA_SCRIPT_ID") >"$stage/clasp.log" 2>&1; then
+            echo '::error::CSHS upload finished but post-deployment read failed.'
+            exit 1
+          fi
+          python3 "$stage/compare.py" post "$stage/source" "$stage/post"
+          echo 'Isolated QA HEAD verified. Production and versioned deployments untouched.'
