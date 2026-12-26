@@ -119,7 +119,7 @@ jobs:
           m = pathlib.Path(sys.argv[1]).read_text(errors="replace").lower()
           checks = [
               (("access_token_scope_insufficient", "insufficient authentication scopes", "insufficient scope", "insufficientpermissions", "insufficient permission"), "OAuth scope insufficient"),
-              (("service_disabled", "not been used", "api is disabled", "api has not been enabled"), "Apps Script API disabled"),
+              (("user has not enabled the apps script api", "script api not enabled", "script api is not enabled", "service_disabled", "not been used", "api is disabled", "api has not been enabled"), "Apps Script API disabled — enable at https://script.google.com/home/usersettings using the CSHS account"),
               (("invalid_grant", "invalid grant", "unauthenticated", "invalid credentials"), "Authorization invalid or expired"),
               (("permission_denied", "permission denied", "caller does not have permission", "access denied", "forbidden", "403"), "Google permission denied"),
               (("not found", "404"), "Project or resource not found"),
