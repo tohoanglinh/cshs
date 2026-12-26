@@ -1,0 +1,46 @@
+name: Deploy Apps Script HEAD
+on:
+  push:
+    branches: [main]
+    paths:
+      - '*.gs'
+      - '*.html'
+      - appsscript.json
+      - .github/workflows/deploy-apps-script.yml
+permissions:
+  contents: read
+concurrency:
+  group: cshs-apps-script
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && vars.GAS_AUTO_DEPLOY == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm install --global --no-audit --no-fund @google/clasp@3.4.1
+      - name: Validate and upload HEAD
+        env:
+          GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
+          CLASP_CREDENTIALS: ${{ secrets.CLASP_CREDENTIALS }}
+        run: |
+          set -euo pipefail
+          test -n "$GAS_SCRIPT_ID"
+          test -n "$CLASP_CREDENTIALS"
+          umask 077
+          trap 'rm -f "$HOME/.clasprc.json"; rm -rf "$stage"' EXIT
+          stage=$(mktemp -d)
+          printf '%s' "$CLASP_CREDENTIALS" > "$HOME/.clasprc.json"
+          node -e 'JSON.parse(require("fs").readFileSync(process.env.HOME+"/.clasprc.json","utf8"))'
+          for f in *.gs; do node --check < "$f"; done
+          node -e 'JSON.parse(require("fs").readFileSync("appsscript.json","utf8"))'
+          cp -- *.gs *.html appsscript.json "$stage/"
+          cd "$stage"
+          node -e 'require("fs").writeFileSync(".clasp.json",JSON.stringify({scriptId:process.env.GAS_SCRIPT_ID,rootDir:"."}))'
+          clasp push --force
