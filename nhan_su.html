@@ -8,7 +8,7 @@
 
   <!-- TAB 1: DANH SÁCH -->
   <div id="tabDanhSach">
-    <input type="text" id="inputSearch" aria-label="Tìm kiếm nhân sự" class="search-box" placeholder="🔍 Tìm kiếm nhân sự..." onkeyup="nsTimKiem()">
+    <input type="text" id="inputSearch" aria-label="Tìm kiếm nhân sự" class="search-box" placeholder="🔍 Tìm kiếm nhân sự..." oninput="nsTimKiem()">
     <div style="display: flex; gap: 12px; margin-bottom: 15px; flex-wrap: wrap;">
       <div style="flex: 1; min-width: 150px;">
         <select id="selectThangSinh" aria-label="Tháng sinh" class="search-box" onchange="nsTimKiem()">
