@@ -21,6 +21,10 @@ jobs:
         run: |
           node tests/calendar.cjs
           node tests/integration.cjs
+          node tests/phase9-stability.cjs
+          node tests/supplies_phase9.cjs
+          node tests/kpi-phase9.cjs
+          node tests/lunch-safety.cjs
       - name: Install local browser test dependencies
         run: |
           python3 -m venv "$RUNNER_TEMP/cshs-qa"

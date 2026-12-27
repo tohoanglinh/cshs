@@ -49,11 +49,8 @@ function ttLayMapNgayNghi_(ss) {
 
 /** Lấy danh sách ngày nghỉ trông trưa của năm học. */
 function ttLayNgayNghi(maNamHoc) {
-  try {
-    return ttDocNgayNghi_(moFileNamHoc(maNamHoc));
-  } catch (err) {
-    return [];
-  }
+  // Quá trình đọc thất bại không đồng nghĩa với lịch nghỉ rỗng.
+  return ttDocNgayNghi_(moFileNamHoc(maNamHoc));
 }
 
 /** Thêm ngày nghỉ trong khoảng [tuNgayStr, denNgayStr] và xóa lịch đã xếp vào các ngày đó. */
@@ -243,37 +240,50 @@ function ttLayThongKeThang(thangStr, maNamHoc) {
   return ttTongHopThongKe_(ttDocTheoThang_(moFileNamHoc(maNamHoc), thangStr));
 }
 
-/** Lấy danh sách phẳng trông trưa trong khoảng [tuNgayStr, denNgayStr]. */
-function ttLayTheoKhoangNgay(tuNgayStr, denNgayStr, maNamHoc) {
-  requireDate_(maNamHoc, tuNgayStr, denNgayStr);
-  try {
-    var ss = moFileNamHoc(maNamHoc);
-    var sheet = ss.getSheetByName("TrongTrua");
-    if (!sheet || sheet.getLastRow() < 2) return [];
-
-    var data = sheet.getRange(2, 1, sheet.getLastRow() - 1, 5).getValues();
-    var result = [];
-
-    data.forEach(function(row) {
-      var ngayFmt = layNgayDangYYYYMMDD(row[1], ss);
-      if (!ngayFmt || !row[2]) return;
-      if (ngayFmt >= tuNgayStr && ngayFmt <= denNgayStr) {
-        result.push({ ngay: ngayFmt, hoTen: row[2], boPhan: row[3] || "", lop: row[4] || "" });
-      }
-    });
-
-    result.sort(function(a, b) {
-      if (a.ngay !== b.ngay) return a.ngay < b.ngay ? -1 : 1;
-      return (a.hoTen || "").localeCompare(b.hoTen || "");
-    });
-    return result;
-  } catch (err) {
-    return [];
-  }
+/** Chuyển những dòng có người trong khoảng thành đúng định dạng màn hình Nhập. */
+function ttDongNhapTheoKhoang_(ss, data, tuNgayStr, denNgayStr, giuLai) {
+  var result = [];
+  var tz;
+  var dateContext = { getSpreadsheetTimeZone: function() {
+    if (!tz) tz = ss.getSpreadsheetTimeZone();
+    return tz;
+  }};
+  data.forEach(function(row) {
+    var ngayFmt = layNgayDangYYYYMMDD(row[1], dateContext);
+    if (ngayFmt && ngayFmt >= tuNgayStr && ngayFmt <= denNgayStr) {
+      if (row[2]) result.push({ ngay: ngayFmt, hoTen: String(row[2]), boPhan: String(row[3] || ""), lop: String(row[4] || "") });
+    } else if (giuLai) {
+      giuLai.push(row);
+    }
+  });
+  result.sort(function(a, b) {
+    if (a.ngay !== b.ngay) return a.ngay < b.ngay ? -1 : 1;
+    return a.hoTen.localeCompare(b.hoTen);
+  });
+  return result;
 }
 
-/** Lưu (ghi đè) danh sách trông trưa cho khoảng [tuNgayStr, denNgayStr], bỏ qua ngày nghỉ. */
-function ttLuuTheoKhoangNgay(tuNgayStr, denNgayStr, maNamHoc, danhSach) {
+/** Lấy danh sách phẳng; chỉ trả [] khi thực sự không có dữ liệu. */
+function ttLayTheoKhoangNgay(tuNgayStr, denNgayStr, maNamHoc) {
+  requireDate_(maNamHoc, tuNgayStr, denNgayStr);
+  var ss = moFileNamHoc(maNamHoc);
+  var sheet = ss.getSheetByName("TrongTrua");
+  if (!sheet) return [];
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) return [];
+  return ttDongNhapTheoKhoang_(ss, sheet.getRange(2, 1, lastRow - 1, 5).getValues(), tuNgayStr, denNgayStr);
+}
+
+/** So sánh nội dung, không dựa vào thứ tự hay vị trí dòng vật lý trong Sheets. */
+function ttKhoaBanNhap_(rows) {
+  return JSON.stringify(rows.map(function(row) {
+    return JSON.stringify([String(row.ngay || ""), String(row.hoTen || ""),
+      String(row.boPhan || ""), String(row.lop || "")]);
+  }).sort());
+}
+
+/** Lưu (ghi đè) khoảng ngày; kiểm tra bản gốc nếu trình duyệt đã cung cấp. */
+function ttLuuTheoKhoangNgay(tuNgayStr, denNgayStr, maNamHoc, danhSach, banGoc) {
   return cshsWithWriteLock_(function() { try {
     requireDate_(maNamHoc, tuNgayStr, denNgayStr);
     if (!parseNgayYYYYMMDD(tuNgayStr) || !parseNgayYYYYMMDD(denNgayStr) || tuNgayStr > denNgayStr) {
@@ -285,18 +295,18 @@ function ttLuuTheoKhoangNgay(tuNgayStr, denNgayStr, maNamHoc, danhSach) {
       requireDate_(maNamHoc, item.ngay);
       if (item.ngay < tuNgayStr || item.ngay > denNgayStr) throw new Error("Ngày ngoài khoảng đã chọn.");
     });
-    var sheet = ttLayHoacTaoSheetTrongTrua_(ss);
-
-    var lastRow = sheet.getLastRow();
+    var sheet = ss.getSheetByName("TrongTrua");
+    var lastRow = sheet ? sheet.getLastRow() : 0;
+    var duLieuCu = lastRow >= 2 ? sheet.getRange(2, 1, lastRow - 1, 5).getValues() : [];
+    // Kiểm tra ngay dưới khóa ghi, trước khi tạo hay sửa bất kỳ ô nào.
+    // Tham số cũ vẫn tương thích với các phiên ứng dụng đã mở trước khi cập nhật.
     var dataGiuLai = [];
-    if (lastRow >= 2) {
-      var duLieuCu = sheet.getRange(2, 1, lastRow - 1, 5).getValues();
-      dataGiuLai = duLieuCu.filter(function(row) {
-        var ngayFmt = layNgayDangYYYYMMDD(row[1], ss);
-        return !(ngayFmt && ngayFmt >= tuNgayStr && ngayFmt <= denNgayStr);
-      });
+    var banHienTai = ttDongNhapTheoKhoang_(ss, duLieuCu, tuNgayStr, denNgayStr, dataGiuLai);
+    if (banGoc !== undefined) {
+      if (!Array.isArray(banGoc) || ttKhoaBanNhap_(banGoc) !== ttKhoaBanNhap_(banHienTai)) {
+        return { success: false, conflict: true, message: "Lịch trông trưa đã thay đổi từ khi tải. Bản nháp vẫn được giữ; vui lòng tải lại trước khi lưu." };
+      }
     }
-
     var mapNghi = ttLayMapNgayNghi_(ss);
     var dataMoi = (danhSach || [])
       .filter(function(item) {
@@ -307,11 +317,19 @@ function ttLuuTheoKhoangNgay(tuNgayStr, denNgayStr, maNamHoc, danhSach) {
         return [new Date(), ngayObj, item.hoTen, item.boPhan || "", item.lop || ""];
       });
 
+    var banDaLuu = ttDongNhapTheoKhoang_(ss, dataMoi, tuNgayStr, denNgayStr);
     var tongDuLieu = dataGiuLai.concat(dataMoi);
-    if (lastRow >= 2) sheet.getRange(2, 1, lastRow - 1, 5).clearContent();
+    if (!sheet) sheet = ttLayHoacTaoSheetTrongTrua_(ss);
+    // Ghi dữ liệu mới trước, chỉ dọn phần đuôi dư để tránh xóa cả bảng
+    // trước khi thao tác ghi chính có cơ hội thành công.
     if (tongDuLieu.length > 0) sheet.getRange(2, 1, tongDuLieu.length, 5).setValues(tongDuLieu);
+    if (lastRow - 1 > tongDuLieu.length) {
+      sheet.getRange(tongDuLieu.length + 2, 1, lastRow - 1 - tongDuLieu.length, 5).clearContent();
+    }
 
-    return { success: true, message: "Đã lưu danh sách trông trưa thành công!" };
+    var soBoQua = danhSach.length - dataMoi.length;
+    return { success: true, danhSach: banDaLuu,
+      message: "Đã lưu danh sách trông trưa thành công!" + (soBoQua > 0 ? " Đã bỏ qua " + soBoQua + " dòng không hợp lệ hoặc thuộc ngày nghỉ." : "") };
   } catch (err) {
     return { success: false, message: "Không thể lưu danh sách trông trưa: " + err.toString() };
   } });

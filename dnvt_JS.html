@@ -3,6 +3,7 @@
   var dvDanhSachDaLuu = [];
   var dvThangDangXem = '';
   var dvNganSachHienTai = null;
+  var dvYeuCauThongKe = 0;
 
   function dvFormatTien(so) {
     return (Number(so) || 0).toLocaleString('vi-VN') + ' đ';
@@ -143,10 +144,18 @@
     dvThangDangXem = thangVal;
     document.getElementById('dvThangHienThi').innerText = formatMonthMY(thangVal);
     document.getElementById('dvThangHienThi2').innerText = formatMonthMY(thangVal);
+    dvDanhSachDaLuu = [];
     document.getElementById('dvDanhSachDaLuu').innerHTML = '<div class="dv-empty">Đang tải dữ liệu...</div>';
 
     uxRequest('dnvtPage', r => r.danhSach, function(res) {
-        dvDanhSachDaLuu = (res && res.danhSach) || [];
+        if (!res || res.loi) {
+           document.getElementById('dvDanhSachDaLuu').innerHTML =
+             '<div class="dv-empty" role="alert">Lỗi tải dữ liệu: ' + escapeHtml((res && res.loi) || 'Server không trả về dữ liệu.') + '</div>';
+           document.getElementById('dvTongBox').style.display = 'none';
+           dvRenderNganSach_(null);
+           return;
+         }
+         dvDanhSachDaLuu = res.danhSach || [];
         dvRenderDanhSachDaLuu_(res && res.tong);
         dvRenderNganSach_(res && res.nganSach);
       }, function(err) {
@@ -248,6 +257,10 @@
   function dvXoaMatHangDaLuu(idx) {
     var item = dvDanhSachDaLuu[idx];
     if (!item) return;
+    var namHoc = maNamHocHienTai(), thang = dvThangDangXem, phien = uxStates;
+    function conHieuLuc() {
+      return phien === uxStates && namHoc === maNamHocHienTai() && thang === dvThangDangXem;
+    }
 
     Swal.fire({
       title: 'Xóa mặt hàng?',
@@ -260,21 +273,30 @@
       cancelButtonText: 'Không'
     }).then(function(result) {
       if (!result.isConfirmed) return;
+      if (!conHieuLuc()) {
+        Swal.fire({ icon: 'error', title: 'Lỗi', text: 'Tháng hoặc năm học đã thay đổi. Vui lòng tải lại phiếu.', confirmButtonColor: '#d33' });
+        return;
+      }
       google.script.run
         .withSuccessHandler(function(res) {
-          if (res && res.success) dvTaiThangHienTai_(dvThangDangXem);
-          else Swal.fire({ icon: 'error', title: 'Lỗi', text: (res && res.message) || 'Không thể xóa mặt hàng.', confirmButtonColor: '#d33' });
+          if (res && res.success) {
+            if (conHieuLuc()) dvTaiThangHienTai_(thang);
+          } else Swal.fire({ icon: 'error', title: 'Lỗi', text: (res && res.message) || 'Không thể xóa mặt hàng.', confirmButtonColor: '#d33' });
         })
         .withFailureHandler(function(err) {
           Swal.fire({ icon: 'error', title: 'Lỗi hệ thống!', text: err, confirmButtonColor: '#d33' });
         })
-        .dvXoaMatHang(maNamHocHienTai(), dvThangDangXem, idx);
+        .dvXoaMatHang(namHoc, thang, idx, item.dauVet);
     });
   }
 
   function dvSuaMatHangDaLuu(idx) {
     var item = dvDanhSachDaLuu[idx];
     if (!item) return;
+    var namHoc = maNamHocHienTai(), thang = dvThangDangXem, phien = uxStates;
+    function conHieuLuc() {
+      return phien === uxStates && namHoc === maNamHocHienTai() && thang === dvThangDangXem;
+    }
 
     Swal.fire({
       title: 'Sửa mặt hàng',
@@ -310,6 +332,7 @@
         tinh();
       },
       preConfirm: function() {
+        if (!conHieuLuc()) { Swal.showValidationMessage('Tháng hoặc năm học đã thay đổi. Vui lòng tải lại phiếu.'); return false; }
         var ten = document.getElementById('dvEditTen').value.trim();
         var dvt = document.getElementById('dvEditDVT').value.trim();
         var sl = Number(document.getElementById('dvEditSL').value) || 0;
@@ -334,15 +357,15 @@
               resolve(false);
             })
             .dvSuaMatHang(
-              maNamHocHienTai(), dvThangDangXem, idx,
+              namHoc, thang, idx,
               { tenMatHang: ten, dvt: dvt, soLuong: sl, donGia: dg, ghiChu: ghiChu },
-              item.tenMatHang
+              item.tenMatHang, item.dauVet
             );
         });
       }
     }).then(function(result) {
       if (result.isConfirmed && result.value) {
-        dvTaiThangHienTai_(dvThangDangXem);
+        if (conHieuLuc()) dvTaiThangHienTai_(thang);
         Swal.fire({ icon: 'success', title: 'Đã cập nhật!', timer: 1300, showConfirmButton: false });
       }
     });
@@ -476,11 +499,16 @@
   }
 
   function dvTaiThongKe() {
+    var yeuCau = ++dvYeuCauThongKe, namHoc = maNamHocHienTai(), phien = uxStates;
+    function conHieuLuc() {
+      return yeuCau === dvYeuCauThongKe && phien === uxStates && namHoc === maNamHocHienTai();
+    }
     var box = document.getElementById('dvThongKeNoiDung');
     box.innerHTML = '<div class="dv-empty">Đang tải thống kê...</div>';
 
     google.script.run
       .withSuccessHandler(function(res) {
+        if (!conHieuLuc()) return;
         if (!res || !res.success) {
           box.innerHTML = '<div class="dv-empty">' + escapeHtml((res && res.message) || 'Không tải được thống kê.') + '</div>';
           return;
@@ -489,9 +517,10 @@
         box.innerHTML = dvXayDungHtmlThongKe_(res);
       })
       .withFailureHandler(function(err) {
+        if (!conHieuLuc()) return;
         box.innerHTML = '<div class="dv-empty">Lỗi tải thống kê: ' + escapeHtml(err) + '</div>';
       })
-      .dvThongKe(maNamHocHienTai());
+      .dvThongKe(namHoc);
   }
 
   function dvMoThangTuThongKe(nam, thang) {
