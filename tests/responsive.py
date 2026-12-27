@@ -159,6 +159,65 @@ with sync_playwright() as pw:
                     assert page.input_value('#ttBoPhan') == 'CSHS'
                 page.fill('#ttHoTen', '')
                 assert page.input_value('#ttBoPhan') == ''
+
+                # An occupied class must still accept the new assignment,
+                # immediately show the red warning, and allow saving.
+                day = page.input_value('#ttTuNgay')
+                source = [{'ngay': day, 'hoTen': 'QA Alpha', 'boPhan': 'CSHS', 'lop': '1A'}]
+                page.evaluate('data => requests.ttLayTheoKhoangNgay.ok(data)', source)
+                assert not page.is_visible('#ttCanhBaoKhoang')
+                page.fill('#ttHoTen', 'QA Beta')
+                page.fill('#ttLop', ' 1a ')
+                page.click('#ttBtnThem')
+                warning = page.locator('#ttCanhBaoKhoang')
+                assert warning.is_visible()
+                assert all(s in warning.inner_text() for s in ['Warning', '1A', 'QA Alpha', 'QA Beta', '2 người'])
+                assert page.locator('#ttDanhSachNgay .tt-lop-trung').count() == 2
+                assert page.is_enabled('#ttBtnLuu')
+                page.fill('#ttLocLop', 'no matching class')
+                assert warning.is_visible()  # filters must not hide a conflict
+                page.fill('#ttLocLop', '')
+                page.click('#ttBtnLuu')
+                saved = page.evaluate('requests.ttLuuTheoKhoangNgay.args[3]')
+                assert len(saved) == 2 and {r['hoTen'] for r in saved} == {'QA Alpha', 'QA Beta'}
+                page.evaluate("requests.ttLuuTheoKhoangNgay.ok({success:true})")
+                # Changing the second assignment to another class clears the warning.
+                page.fill('#ttHoTen', 'QA Beta')
+                page.fill('#ttLop', '2A')
+                page.click('#ttBtnThem')
+                assert not warning.is_visible()
+                assert page.locator('#ttDanhSachNgay .tt-lop-trung').count() == 0
+
+                # A saved conflict elsewhere in the month still appears in Nhập,
+                # even if outside the currently selected range.
+                month = page.input_value('#ttThang')
+                def assignment(name, class_name):
+                    return {'hoTen': name, 'boPhan': 'QA', 'lop': class_name}
+                def group(date, people):
+                    return {'ngay': month + date, 'ngayHienThi': date[1:] + '/10/2026', 'danhSach': people}
+                month_data = [
+                    group('-01', [assignment('QA Beta', '1A'), assignment('QA Zeta', '1 a'),
+                                  assignment('QA An', '2A'), assignment('QA An', '2A')]),
+                    group('-02', [assignment('QA Zeta', '3A'), assignment('QA Beta', '4A'), assignment('QA An', '5A')]),
+                    group('-05', [assignment('QA Zeta', '3A'), assignment('QA C', '4A')]),
+                ]
+                page.evaluate('data => requests.ttLayTheoThang.ok(data)', month_data)
+                assert page.is_visible('#ttCanhBaoThang')
+                assert '1 trường hợp' in page.inner_text('#ttCanhBaoThang')
+                assert 'QA Zeta' in page.inner_text('#ttCanhBaoThang')
+                page.locator('.tt-nav-item').nth(2).press('Enter')
+                page.evaluate('data => requests.ttLayTheoThang.ok(data)', month_data)
+                assert page.is_visible('#ttTkCanhBao')
+                assert '1 trường hợp' in page.inner_text('#ttTkCanhBao')
+                assert page.locator('#ttTkBang tbody .tt-lop-trung').count() == 2
+                assert page.locator('#ttTkBang tbody .tt-tk-c2').all_inner_texts() == [
+                    'QA Zeta', 'QA An', 'QA Beta', 'QA C']
+                assert page.locator('#ttTkBang tbody .tt-tk-tong').all_inner_texts() == ['3', '2', '2', '1']
+                check()
+                page.evaluate("requests.ttLayTheoThang.ok([])")
+                assert not page.is_visible('#ttTkCanhBao')
+                # Restore the mock draft before navigation tests.
+                page.evaluate("ttDanhSachNgayHienTai = JSON.parse(JSON.stringify(ttDanhSachNgayGoc)); ttRenderDanhSachKhoang()")
             tabs = page.locator(':is(.bottom-nav,.tt-bottom-nav,.dv-bottom-nav,.ns-nav-bar,.kpi-tabs):visible button')
             assert tabs.count() == (0 if i == 1 else 3)
             for tab in tabs.all():
