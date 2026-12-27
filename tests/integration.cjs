@@ -79,6 +79,22 @@ if (!process.argv.includes('--readback')) {
   book.getSheetByName = original;
 }
 assert.equal(calls.ttLayTheoKhoangNgay[0].hoTen,person);
+// Statistics endpoint reads the same synthetic workbook and fails closed for an invalid month.
+const ttStats = app.ttLayThongKeThang('2026-10',y);
+assert.equal(ttStats.dsNguoi[0].hoTen, person);
+assert.equal(ttStats.dsNguoi[0].soBuoi, 1);
+assert.throws(()=>app.ttLayThongKeThang('2027-09',y));
+const ttGroup = (date, people) => ({
+  ngay:'2026-10-'+date, ngayHienThi:date+'/10/2026',
+  danhSach:people.map(([hoTen,lop])=>({hoTen,lop,boPhan:'QA'}))
+});
+calls.ttThongKeMau = app.ttTongHopThongKe_([
+  ttGroup('01',[['QA Beta','1A'],['QA Zeta','1 a'],['QA An','2A'],['QA An','2A']]),
+  ttGroup('02',[['QA Zeta','3A'],['QA Beta','4A'],['QA An','5A']]),
+  ttGroup('05',[['QA Zeta','3A'],['QA C','4A']])
+]);
+calls.ttThongKeRong = app.ttTongHopThongKe_([]);
+
 assert.equal(calls.dvLayTheoThang.danhSach[0].tenMatHang,'QA Paper');
 assert.equal(calls.dvLayTheoThang.nganSach.conLai,98000);
 assert.equal(calls.kpiKhoiTaoDuLieu.nhanVien[0].maNV,'QA001');
@@ -97,6 +113,64 @@ assert.equal(data.BaoCao.length,2);
 const found = app.bcLayDanhSach({maNamHoc:y,tuNgay:day,denNgay:day,lop:'1A'});
 assert.equal(found.length,1);
 assert.match(found[0].noiDung,/QA Test - &lt;QA&gt;/);
+// Exercise the real export service with a temporary-only adapter. Its only
+// allowed workbook read is synthetic; the adapter rejects writes to source.
+const output = {};
+let lastRow = 0, exported = false, trashed = false;
+const tempSheet = {
+  setName(name){assert.equal(name,'Bảng chấm công');return this;},
+  getLastRow:()=>lastRow,
+  setColumnWidth(){}, setRowHeight(){},
+  getRange(r,c,h=1,w=1) {
+    return new Proxy({}, {get:(_,method) => (...args) => {
+      if (method === 'setValue') { output[r+':'+c]=args[0]; lastRow=Math.max(lastRow,r); }
+      if (method === 'setValues') {
+        assert.equal(args[0].length,h);
+        assert.ok(args[0].every(row=>row.length===w));
+        output[r+':'+c]=args[0];lastRow=Math.max(lastRow,r+h-1);
+      }
+      return tempSheet.getRange(r,c,h,w);
+    }});
+  }
+};
+app.PropertiesService = {getScriptProperties:()=>({getProperty:key=>
+  key==='CSHS_2627'?'synthetic':key==='KPI_EXPORT_TEMPLATE_SOURCE'?'YEAR_WORKBOOK':null})};
+const origSheetLookup = book.getSheetByName;
+let pcnCopied = [];
+book.getSheetByName = name => ['PCN_lop1','PCN_1co2lop'].includes(name) ? {
+  getName:()=>name,
+  copyTo(target){assert.equal(target,tempBook);pcnCopied.push(name);return {
+    setName(n){assert.equal(n,name);},
+    getRange(a){assert.equal(a,'A7');return {setValue(v){assert.equal(v,'T10.2026');}};}
+  };}
+} : origSheetLookup(name);
+const tempBook = {getId:()=> 'temp-lunch-qa',getSheets:()=>[tempSheet]};
+app.SpreadsheetApp.create = (name,rows,cols)=>{
+  assert.equal(name,'ChamCong_TrongTrua_T10.2026');
+  assert.ok(rows>=30 && cols>=27);
+  return tempBook;
+};
+app.SpreadsheetApp.flush = ()=>{};
+app.xuatSpreadsheetXlsx = id=>{
+  assert.equal(id,'temp-lunch-qa');
+  assert.equal(trashed,false);
+  exported=true;
+  return {getBytes:()=>[80,75]};
+};
+app.Utilities.base64Encode = bytes=>Buffer.from(bytes).toString('base64');
+app.DriveApp = {getFileById(id){
+  assert.equal(id,'temp-lunch-qa');return {setTrashed(v){
+    assert.equal(exported,true);assert.equal(v,true);trashed=true;
+  }};
+}};
+const xlsxResult = app.ttXuatExcel('2026-10',y);
+assert.ok(xlsxResult.success && xlsxResult.base64==='UEs=');
+assert.deepEqual(pcnCopied,['PCN_lop1','PCN_1co2lop']);
+assert.equal(trashed,true);
+assert.ok(output['5:1']);
+assert.deepEqual(Array.from(output['5:1'],r=>[r[1],r[r.length-1]]),
+  Array.from(ttStats.dsNguoi,n=>[n.hoTen,n.soBuoi]));
+book.getSheetByName = origSheetLookup;
 if (process.argv.includes('--json')) {
   console.log(JSON.stringify({calls,row:data.BaoCao[1]}));
 } else console.log('Six services, report round trip and school-year isolation passed');

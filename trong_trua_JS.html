@@ -18,7 +18,10 @@
   var TT_SO_DONG_MOI_TRANG = 10;
 
   var ttNgayNghi = {};
-  var ttTkDuLieu = [];
+  var ttTkDuLieu = null;
+  var ttTkThangDaTai = "";
+  var ttTkNamHocDaTai = "";
+  var ttDangXuatExcel = false;
 
   function ttParseNgay(ngayStr) {
     var p = (ngayStr || '').split('-');
@@ -697,26 +700,40 @@
       .ttLuuTheoKhoangNgay(tuNgay, denNgay, maNamHocHienTai(), ttDanhSachNgayHienTai);
   }
 
+  function ttCapNhatNutXuatExcel_() {
+    var btn = document.getElementById('ttBtnXuatExcel');
+    if (!btn) return;
+    btn.disabled = ttDangXuatExcel || !ttTkThangDaTai ||
+      ttTkThangDaTai !== document.getElementById('ttTkThang').value ||
+      ttTkNamHocDaTai !== maNamHocHienTai();
+    btn.textContent = ttDangXuatExcel ? 'Đang xuất Excel…' : '📥 Xuất Excel';
+  }
+
   function ttXuatExcel() {
-    var thangVal = document.getElementById('ttThang').value;
-    if (!thangVal) {
-      Swal.fire({ icon: 'warning', title: 'Nhắc nhở', text: 'Vui lòng chọn Tháng làm việc trước khi xuất Excel!', confirmButtonColor: '#f59e0b', confirmButtonText: 'Đã hiểu' });
-      return;
+    var thangVal = document.getElementById('ttTkThang').value;
+    var namHoc = maNamHocHienTai();
+    if (!thangVal || ttDangXuatExcel || ttTkThangDaTai !== thangVal || ttTkNamHocDaTai !== namHoc) return;
+    ttDangXuatExcel = true;
+    ttCapNhatNutXuatExcel_();
+    function ketThuc() {
+      ttDangXuatExcel = false;
+      ttCapNhatNutXuatExcel_();
     }
-    var maNamHoc = maNamHocHienTai();
-    xuatFileQuaTabMoi({
-      tabTitle: 'Đang tải bảng chấm công...',
-      heading: '⏳ Đang tạo bảng chấm công',
-      description: 'Dữ liệu đang được tổng hợp theo tháng. Cô vui lòng đợi giây lát...',
-      accentColor: '#e65100',
-      spinnerTrackColor: '#ffe0b2',
-      invoke: function(onSuccess, onFailure) {
-        google.script.run
-          .withSuccessHandler(onSuccess)
-          .withFailureHandler(onFailure)
-          .ttXuatExcel(thangVal, maNamHoc);
-      }
-    });
+    function baoLoi(err) {
+      ketThuc();
+      Swal.fire({ icon: 'error', title: 'Không thể xuất Excel', text: (err && err.message) || String(err || 'Vui lòng thử lại.'), confirmButtonColor: '#d33' });
+    }
+    google.script.run
+      .withSuccessHandler(function(res) {
+        if (!res || !res.success || !res.base64) return baoLoi(res && res.message);
+        try {
+          taiFileBase64(res.base64, res.fileName);
+          thongBaoToast('success', 'Đã tạo file Excel tháng ' + formatMonthMY(thangVal));
+          ketThuc();
+        } catch (err) { baoLoi(err); }
+      })
+      .withFailureHandler(baoLoi)
+      .ttXuatExcel(thangVal, namHoc);
   }
 
   function ttNghiDongBoDen() {
@@ -874,13 +891,16 @@
     var yeuCau = ++ttYeuCauThongKe;
     var namHoc = maNamHocHienTai();
     var phien = uxStates;
+    ttTkThangDaTai = ttTkNamHocDaTai = '';
+    ttTkDuLieu = null;
+    document.getElementById('ttTkTomTat').innerHTML = '';
+    ttCapNhatNutXuatExcel_();
     function conHieuLuc() {
       return yeuCau === ttYeuCauThongKe && phien === uxStates && namHoc === maNamHocHienTai() &&
         document.getElementById('ttTkThang').value === thang;
     }
     if (!thang) {
       box.innerHTML = '<div class="tt-empty">Vui lòng chọn tháng.</div>';
-      document.getElementById('ttTkTomTat').innerHTML = '';
       return;
     }
     box.innerHTML = '<div class="tt-empty">Đang tải dữ liệu...</div>';
@@ -888,15 +908,21 @@
     google.script.run
       .withSuccessHandler(function(res) {
         if (!conHieuLuc()) return;
-        ttTkDuLieu = res || [];
+        if (!res || !Array.isArray(res.dsNguoi)) {
+          box.innerHTML = '<div class="tt-empty">Không thể tải thống kê. Vui lòng chọn lại tháng.</div>';
+          return;
+        }
+        ttTkDuLieu = res;
+        ttTkThangDaTai = thang;
+        ttTkNamHocDaTai = namHoc;
         ttRenderThongKe_();
+        ttCapNhatNutXuatExcel_();
       })
       .withFailureHandler(function() {
         if (!conHieuLuc()) return;
-        ttTkDuLieu = [];
-        ttRenderThongKe_();
+        box.innerHTML = '<div class="tt-empty">Không thể tải thống kê. Vui lòng chọn lại tháng.</div>';
       })
-      .ttLayTheoThang(thang, namHoc);
+      .ttLayThongKeThang(thang, namHoc);
   }
 
   function ttRenderThongKe_() {
@@ -917,20 +943,9 @@
       cot.push({ ngay: ngay, so: d, thu: tenThu[ttParseNgay(ngay).getDay()], nghi: ttLaNgayNghi(ngay) });
     }
 
-    var mapNguoi = {};
-    ttTkDuLieu.forEach(function(ngayObj) {
-      (ngayObj.danhSach || []).forEach(function(it) {
-        var key = (it.hoTen || '').trim().toLowerCase();
-        if (!key) return;
-        if (!mapNguoi[key]) mapNguoi[key] = { hoTen: it.hoTen, boPhan: it.boPhan || '', o: {} };
-        if (!mapNguoi[key].boPhan && it.boPhan) mapNguoi[key].boPhan = it.boPhan;
-        if (!mapNguoi[key].o[ngayObj.ngay]) mapNguoi[key].o[ngayObj.ngay] = [];
-        mapNguoi[key].o[ngayObj.ngay].push(it.lop || '✔');
-      });
-    });
-
-    var dsNguoi = Object.keys(mapNguoi).map(function(k) { return mapNguoi[k]; });
-    var trung = ttPhatHienTrungLop_(ttDanhSachPhangThang_(ttTkDuLieu));
+    var thongKe = ttTkDuLieu || { duLieu: [], dsNguoi: [], demNguoiMoiNgay: {}, tongLuot: 0 };
+    var dsNguoi = thongKe.dsNguoi;
+    var trung = ttPhatHienTrungLop_(ttDanhSachPhangThang_(thongKe.duLieu));
     ttHienCanhBaoTrungLop_('ttTkCanhBao', trung);
     var khoaTrung = new Set(trung.map(function(x) { return ttKhoaTrungLop_(x.ngay, x.lop); }));
 
@@ -940,20 +955,8 @@
       return;
     }
 
-    var demNguoiMoiNgay = {};
-    var tongLuot = 0;
-    dsNguoi.forEach(function(n) {
-      n.soBuoi = 0;
-      Object.keys(n.o).forEach(function(ngay) {
-        n.soBuoi++;
-        tongLuot++;
-        demNguoiMoiNgay[ngay] = (demNguoiMoiNgay[ngay] || 0) + 1;
-      });
-    });
-
-    dsNguoi.sort(function(a, b) {
-      return b.soBuoi - a.soBuoi || String(a.hoTen).localeCompare(String(b.hoTen), 'vi');
-    });
+    var demNguoiMoiNgay = thongKe.demNguoiMoiNgay;
+    var tongLuot = thongKe.tongLuot;
 
     tomTat.innerHTML =
       '<span class="tt-tk-chip">👥 ' + dsNguoi.length + ' người</span>' +

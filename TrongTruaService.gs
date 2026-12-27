@@ -178,43 +178,73 @@ function ttLayDSGV(maNamHoc) {
   }
 }
 
+/** Đọc dữ liệu tháng từ bảng tính năm học; các lỗi đọc được truyền cho bên gọi. */
+function ttDocTheoThang_(ss, thangStr) {
+  var sheet = ss.getSheetByName("TrongTrua");
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  var data = sheet.getRange(2, 1, sheet.getLastRow() - 1, 5).getValues();
+  var mapNgay = {};
+
+  data.forEach(function(row) {
+    var ngayFmt = layNgayDangYYYYMMDD(row[1], ss);
+    if (!ngayFmt || ngayFmt.substring(0, 7) !== thangStr || !row[2]) return;
+    if (!mapNgay[ngayFmt]) mapNgay[ngayFmt] = [];
+    mapNgay[ngayFmt].push({ hoTen: row[2], boPhan: row[3] || "", lop: row[4] || "" });
+  });
+
+  return Object.keys(mapNgay).sort().map(function(ngay) {
+    var p = ngay.split("-");
+    return { ngay: ngay, ngayHienThi: p[2] + "/" + p[1] + "/" + p[0], danhSach: mapNgay[ngay] };
+  });
+}
+
 /** Lấy danh sách trông trưa của 1 tháng ("yyyy-MM"), gom nhóm theo từng ngày có người. */
 function ttLayTheoThang(thangStr, maNamHoc) {
   requireMonth_(maNamHoc, thangStr);
   try {
-    var ss = moFileNamHoc(maNamHoc);
-    var sheet = ss.getSheetByName("TrongTrua");
-    if (!sheet || sheet.getLastRow() < 2) return [];
-
-    var parts = thangStr.split("-");
-    var nam = parseInt(parts[0], 10);
-    var thang = parseInt(parts[1], 10);
-
-    var data = sheet.getRange(2, 1, sheet.getLastRow() - 1, 5).getValues();
-    var mapNgay = {};
-
-    data.forEach(function(row) {
-      var ngayFmt = layNgayDangYYYYMMDD(row[1], ss);
-      var p = ngayFmt.split("-");
-      if (p.length !== 3) return;
-      if (parseInt(p[0], 10) !== nam || parseInt(p[1], 10) !== thang) return;
-      if (!row[2]) return;
-
-      if (!mapNgay[ngayFmt]) mapNgay[ngayFmt] = [];
-      mapNgay[ngayFmt].push({ hoTen: row[2], boPhan: row[3] || "", lop: row[4] || "" });
-    });
-
-    return Object.keys(mapNgay).sort().map(function(ngay) {
-      var p = ngay.split("-");
-      return {
-        ngay: ngay,
-        ngayHienThi: p[2] + "/" + p[1] + "/" + p[0],
-        danhSach: mapNgay[ngay]
-      };
-    });
+    return ttDocTheoThang_(moFileNamHoc(maNamHoc), thangStr);
   } catch (err) {
     return [];
   }
+}
+
+/** Nguồn tổng hợp duy nhất cho tab Thống kê và file Excel.
+ * Giữ cách đếm của Thống kê: mỗi người có bản ghi trong một ngày = 1 buổi,
+ * kể cả bản ghi thiếu lớp; nhiều lớp cùng ngày hiển thị chung một ô.
+ */
+function ttTongHopThongKe_(duLieu) {
+  var mapNguoi = Object.create(null);
+  (duLieu || []).forEach(function(ngayObj) {
+    (ngayObj.danhSach || []).forEach(function(it) {
+      var key = String(it.hoTen || "").trim().toLowerCase();
+      if (!key) return;
+      if (!mapNguoi[key]) mapNguoi[key] = { hoTen: String(it.hoTen), boPhan: it.boPhan || "", o: {} };
+      var nguoi = mapNguoi[key];
+      if (!nguoi.boPhan && it.boPhan) nguoi.boPhan = it.boPhan;
+      if (!nguoi.o[ngayObj.ngay]) nguoi.o[ngayObj.ngay] = [];
+      nguoi.o[ngayObj.ngay].push(it.lop || "✔");
+    });
+  });
+
+  var demNguoiMoiNgay = {};
+  var tongLuot = 0;
+  var dsNguoi = Object.keys(mapNguoi).map(function(key) {
+    var n = mapNguoi[key];
+    var ngay = Object.keys(n.o);
+    n.soBuoi = ngay.length;
+    tongLuot += n.soBuoi;
+    ngay.forEach(function(d) { demNguoiMoiNgay[d] = (demNguoiMoiNgay[d] || 0) + 1; });
+    return n;
+  });
+  dsNguoi.sort(function(a, b) {
+    return b.soBuoi - a.soBuoi || a.hoTen.localeCompare(b.hoTen, "vi");
+  });
+  return { duLieu: duLieu || [], dsNguoi: dsNguoi, demNguoiMoiNgay: demNguoiMoiNgay, tongLuot: tongLuot };
+}
+
+function ttLayThongKeThang(thangStr, maNamHoc) {
+  requireMonth_(maNamHoc, thangStr);
+  return ttTongHopThongKe_(ttDocTheoThang_(moFileNamHoc(maNamHoc), thangStr));
 }
 
 /** Lấy danh sách phẳng trông trưa trong khoảng [tuNgayStr, denNgayStr]. */
@@ -291,171 +321,142 @@ function ttLuuTheoKhoangNgay(tuNgayStr, denNgayStr, maNamHoc, danhSach) {
   } });
 }
 
-/** Xuất Excel bảng chấm công trông trưa cả tháng (kèm 2 sheet PCN từ file nguồn). */
+/** Cấu hình QA đã có: tuyệt đối không mở file mẫu PCN thật khi dùng mẫu năm học. */
+function ttDungMauPcnQA_() {
+  var mode = PropertiesService.getScriptProperties().getProperty("KPI_EXPORT_TEMPLATE_SOURCE");
+  if (mode && mode !== "YEAR_WORKBOOK") throw new Error("Cấu hình nguồn mẫu xuất không hợp lệ.");
+  return mode === "YEAR_WORKBOOK";
+}
+
+/** Tạo các dòng Excel từ đúng kết quả tổng hợp đã dùng trong Thống kê. */
+function ttDongExcel_(thongKe, danhSachNgayLamViec) {
+  return thongKe.dsNguoi.map(function(n, idx) {
+    var row = [idx + 1, n.hoTen, n.boPhan];
+    danhSachNgayLamViec.forEach(function(nv) {
+      row.push((n.o[nv.key] || []).join(", "));
+    });
+    row.push(n.soBuoi, n.soBuoi);
+    return row;
+  });
+}
+
+/** Xuất Excel bảng chấm công tháng, giữ mẫu và các sheet PCN hiện có.
+ * Chỉ tạo file tạm riêng, không ghi/xóa sheet trong bảng tính năm học.
+ */
 function ttXuatExcel(thangStr, maNamHoc) {
   requireMonth_(maNamHoc, thangStr);
   return cshsWithWriteLock_(function() {
-  var ss = moFileNamHoc(maNamHoc);
-  var sheet = ss.getSheetByName("TrongTrua");
-  xoaTatCaSheetTam(maNamHoc);
-
-  var parts = thangStr.split("-");
-  var nam = parseInt(parts[0], 10);
-  var thang = parseInt(parts[1], 10);
-  var soNgayTrongThang = new Date(nam, thang, 0).getDate();
-
-  var tenThuMang = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
-  var danhSachNgayLamViec = [];
-  for (var d = 1; d <= soNgayTrongThang; d++) {
-    var thu = new Date(nam, thang - 1, d).getDay();
-    if (thu >= 1 && thu <= 5) {
-      danhSachNgayLamViec.push({ ngay: d, tenThu: tenThuMang[thu] });
-    }
-  }
-
-  var mapNguoi = {};
-  var thuTuHienThi = [];
-  if (sheet && sheet.getLastRow() >= 2) {
-    var data = sheet.getRange(2, 1, sheet.getLastRow() - 1, 5).getValues();
-    data.forEach(function(row) {
-      var dateObj = parseNgayYYYYMMDD(layNgayDangYYYYMMDD(row[1], ss));
-      if (!dateObj || isNaN(dateObj.getTime())) return;
-      if (dateObj.getFullYear() !== nam || (dateObj.getMonth() + 1) !== thang) return;
-
-      var hoTen = (row[2] || "").toString().trim();
-      if (!hoTen) return;
-      if (!mapNguoi[hoTen]) {
-        mapNguoi[hoTen] = { boPhan: row[3] || "", theoNgay: {} };
-        thuTuHienThi.push(hoTen);
+    var ss = moFileNamHoc(maNamHoc);
+    var mauQA = ttDungMauPcnQA_();
+    var thongKe = ttTongHopThongKe_(ttDocTheoThang_(ss, thangStr));
+    var parts = thangStr.split("-");
+    var nam = parseInt(parts[0], 10);
+    var thang = parseInt(parts[1], 10);
+    var soNgayTrongThang = new Date(nam, thang, 0).getDate();
+    var tenThuMang = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
+    var danhSachNgayLamViec = [];
+    for (var d = 1; d <= soNgayTrongThang; d++) {
+      var thu = new Date(nam, thang - 1, d).getDay();
+      if (thu >= 1 && thu <= 5) {
+        danhSachNgayLamViec.push({ ngay: d, tenThu: tenThuMang[thu], key: thangStr + "-" + (d < 10 ? "0" : "") + d });
       }
-      mapNguoi[hoTen].theoNgay[dateObj.getDate()] = row[4] || "";
-    });
-  }
-
-  var soBuoiMap = {};
-  thuTuHienThi.forEach(function(hoTen) {
-    var theoNgay = mapNguoi[hoTen].theoNgay;
-    var dem = 0;
-    danhSachNgayLamViec.forEach(function(nv) { if (theoNgay[nv.ngay]) dem++; });
-    soBuoiMap[hoTen] = dem;
-  });
-  thuTuHienThi.sort(function(a, b) {
-    if (soBuoiMap[b] !== soBuoiMap[a]) return soBuoiMap[b] - soBuoiMap[a];
-    return a.localeCompare(b, "vi");
-  });
-
-  var tenThangHienThi = "T" + thang + "." + nam;
-  var baseFileName = "ChamCong_TrongTrua_" + tenThangHienThi;
-  var tempSheetName = "TEMP_" + baseFileName;
-  var tempSheet = ss.insertSheet(tempSheetName);
-  var soCotDuLieu = 3 + danhSachNgayLamViec.length + 2;
-
-  tempSheet.getRange(1, 1, 1, soCotDuLieu).merge()
-    .setFontWeight("bold").setFontSize(16)
-    .setHorizontalAlignment("center").setVerticalAlignment("middle");
-  tempSheet.getRange(1, 1).setValue("BẢNG CHẤM CÔNG TRÔNG TRƯA");
-  tempSheet.getRange(2, 2).setValue(tenThangHienThi).setFontWeight("bold");
-
-  var header3 = ["TT", "Họ và tên", "Bộ phận"];
-  var header4 = ["", "", ""];
-  danhSachNgayLamViec.forEach(function(nv) {
-    header3.push(nv.tenThu);
-    header4.push(nv.ngay);
-  });
-  header3.push("Tổng", "Số buổi");
-  header4.push("", "");
-  tempSheet.getRange(3, 1, 1, header3.length).setValues([header3]);
-  tempSheet.getRange(4, 1, 1, header4.length).setValues([header4]);
-
-  var rowsOut = thuTuHienThi.map(function(hoTen, idx) {
-    var info = mapNguoi[hoTen];
-    var rowArr = [idx + 1, hoTen, info.boPhan];
-    var soBuoi = 0;
-    danhSachNgayLamViec.forEach(function(nv) {
-      var lop = info.theoNgay[nv.ngay] || "";
-      if (lop) soBuoi++;
-      rowArr.push(lop);
-    });
-    rowArr.push(soBuoi, soBuoi);
-    return rowArr;
-  });
-  if (rowsOut.length > 0) {
-    tempSheet.getRange(5, 1, rowsOut.length, header3.length).setValues(rowsOut);
-  }
-
-  var lastRow = tempSheet.getLastRow();
-  var tongSoCot = header3.length;
-  if (lastRow >= 3) {
-    tempSheet.getRange(3, 1, lastRow - 2, tongSoCot)
-      .setBorder(true, true, true, true, true, true)
-      .setHorizontalAlignment("center").setVerticalAlignment("middle").setWrap(true);
-    tempSheet.getRange(3, 1, 2, tongSoCot).setFontWeight("bold").setBackground("#fff3e0");
-    if (lastRow > 4) tempSheet.getRange(5, 2, lastRow - 4, 1).setHorizontalAlignment("left");
-
-    tempSheet.setColumnWidth(1, 36);
-    tempSheet.setColumnWidth(2, 180);
-    tempSheet.setColumnWidth(3, 90);
-    for (var c = 4; c <= tongSoCot - 2; c++) tempSheet.setColumnWidth(c, 46);
-    tempSheet.setColumnWidth(tongSoCot - 1, 55);
-    tempSheet.setColumnWidth(tongSoCot, 55);
-
-    tempSheet.setRowHeight(1, 38);
-    tempSheet.setRowHeight(2, 24);
-    tempSheet.setRowHeight(3, 26);
-    tempSheet.setRowHeight(4, 22);
-  }
-
-  var mapNghiAll = ttLayMapNgayNghi_(ss);
-  var ghiChuNghi = [];
-  danhSachNgayLamViec.forEach(function(nv, i) {
-    var key = nam + "-" + (thang < 10 ? "0" : "") + thang + "-" + (nv.ngay < 10 ? "0" : "") + nv.ngay;
-    if (Object.prototype.hasOwnProperty.call(mapNghiAll, key)) {
-      ghiChuNghi.push(nv.ngay + "/" + thang + (mapNghiAll[key] ? " (" + mapNghiAll[key] + ")" : ""));
-      if (lastRow >= 3) tempSheet.getRange(3, 4 + i, lastRow - 2, 1).setBackground("#d9d9d9");
     }
-  });
-  if (ghiChuNghi.length > 0) {
-    tempSheet.getRange(2, 4).setValue("Ngày nghỉ: " + ghiChuNghi.join(", ")).setFontStyle("italic");
-  }
 
-  var kyRow = lastRow + 3;
-  var cotKy1 = 3;
-  var cotKy2 = Math.max(cotKy1 + 3, tongSoCot - 3);
-  tempSheet.getRange(kyRow, cotKy1).setValue("BAN GIÁM HIỆU").setFontWeight("bold");
-  tempSheet.getRange(kyRow, cotKy2).setValue("TỔ TRƯỞNG CSHS").setFontWeight("bold");
-  tempSheet.getRange(kyRow + 4, cotKy1).setValue("Lê Thanh Tâm").setFontWeight("bold");
-  tempSheet.getRange(kyRow + 4, cotKy2).setValue("Nguyễn Thị Xuân Đào").setFontWeight("bold");
-  SpreadsheetApp.flush();
+    var tenThangHienThi = "T" + thang + "." + nam;
+    var baseFileName = "ChamCong_TrongTrua_" + tenThangHienThi;
+    var soCotDuLieu = 3 + danhSachNgayLamViec.length + 2;
+    var tempExportSS = SpreadsheetApp.create(baseFileName, Math.max(30, thongKe.dsNguoi.length + 12), Math.max(26, soCotDuLieu));
+    var tempId = tempExportSS.getId();
+    try {
+      var tempSheet = tempExportSS.getSheets()[0].setName("Bảng chấm công");
+      tempSheet.getRange(1, 1, 1, soCotDuLieu).merge()
+        .setFontWeight("bold").setFontSize(16)
+        .setHorizontalAlignment("center").setVerticalAlignment("middle");
+      tempSheet.getRange(1, 1).setValue("BẢNG CHẤM CÔNG TRÔNG TRƯA");
+      tempSheet.getRange(2, 2).setValue(tenThangHienThi).setFontWeight("bold");
 
-  var FILE_NGUON_ID = "1Vlm0tRvP1jEXaXcSvYN9bjTKHDuAcCwfoeEZX41wMA0";
-  var tempExportSS = SpreadsheetApp.create(baseFileName);
-  var defaultSheet = tempExportSS.getSheets()[0];
-  tempSheet.copyTo(tempExportSS).setName("Bảng chấm công");
+      var header3 = ["TT", "Họ và tên", "Bộ phận"];
+      var header4 = ["", "", ""];
+      danhSachNgayLamViec.forEach(function(nv) {
+        header3.push(nv.tenThu);
+        header4.push(nv.ngay);
+      });
+      header3.push("Tổng", "Số buổi");
+      header4.push("", "");
+      tempSheet.getRange(3, 1, 1, header3.length).setValues([header3]);
+      tempSheet.getRange(4, 1, 1, header4.length).setValues([header4]);
 
-  try {
-    var sourceSS = SpreadsheetApp.openById(FILE_NGUON_ID);
-    ["PCN_lop1", "PCN_1co2lop"].forEach(function(tenTab) {
-      var src = sourceSS.getSheetByName(tenTab);
-      if (src) {
-        var copied = src.copyTo(tempExportSS);
-        copied.setName(src.getName());
-        copied.getRange("A7").setValue(tenThangHienThi);
+      var rowsOut = ttDongExcel_(thongKe, danhSachNgayLamViec);
+      if (rowsOut.length > 0) {
+        tempSheet.getRange(5, 1, rowsOut.length, header3.length).setValues(rowsOut);
       }
-    });
-  } catch (e) {
-    Logger.log("Lỗi khi mở/copy file nguồn: " + e.toString());
-  }
 
-  tempExportSS.deleteSheet(defaultSheet);
-  var exportUrl = "https://docs.google.com/spreadsheets/d/" + tempExportSS.getId() + "/export?format=xlsx";
-  DriveApp.getFileById(tempExportSS.getId()).setTrashed(true);
+      var lastRow = tempSheet.getLastRow();
+      var tongSoCot = header3.length;
+      if (lastRow >= 3) {
+        tempSheet.getRange(3, 1, lastRow - 2, tongSoCot)
+          .setBorder(true, true, true, true, true, true)
+          .setHorizontalAlignment("center").setVerticalAlignment("middle").setWrap(true);
+        tempSheet.getRange(3, 1, 2, tongSoCot).setFontWeight("bold").setBackground("#fff3e0");
+        if (lastRow > 4) tempSheet.getRange(5, 2, lastRow - 4, 1).setHorizontalAlignment("left");
+        tempSheet.setColumnWidth(1, 36);
+        tempSheet.setColumnWidth(2, 180);
+        tempSheet.setColumnWidth(3, 90);
+        for (var c = 4; c <= tongSoCot - 2; c++) tempSheet.setColumnWidth(c, 46);
+        tempSheet.setColumnWidth(tongSoCot - 1, 55);
+        tempSheet.setColumnWidth(tongSoCot, 55);
+        tempSheet.setRowHeight(1, 38);
+        tempSheet.setRowHeight(2, 24);
+        tempSheet.setRowHeight(3, 26);
+        tempSheet.setRowHeight(4, 22);
+      }
 
-  return {
-    success: true,
-    downloadUrl: exportUrl,
-    tempSheetName: tempSheetName,
-    fileName: baseFileName + ".xlsx",
-    maNamHoc: maNamHoc
-  };
+      var mapNghiAll = ttLayMapNgayNghi_(ss);
+      var ghiChuNghi = [];
+      danhSachNgayLamViec.forEach(function(nv, i) {
+        if (Object.prototype.hasOwnProperty.call(mapNghiAll, nv.key)) {
+          ghiChuNghi.push(nv.ngay + "/" + thang + (mapNghiAll[nv.key] ? " (" + mapNghiAll[nv.key] + ")" : ""));
+          if (lastRow >= 3) tempSheet.getRange(3, 4 + i, lastRow - 2, 1).setBackground("#d9d9d9");
+        }
+      });
+      if (ghiChuNghi.length > 0) {
+        tempSheet.getRange(2, 4).setValue("Ngày nghỉ: " + ghiChuNghi.join(", ")).setFontStyle("italic");
+      }
+
+      var kyRow = lastRow + 3;
+      var cotKy1 = 3;
+      var cotKy2 = Math.max(cotKy1 + 3, tongSoCot - 3);
+      tempSheet.getRange(kyRow, cotKy1).setValue("BAN GIÁM HIỆU").setFontWeight("bold");
+      tempSheet.getRange(kyRow, cotKy2).setValue("TỔ TRƯỞNG CSHS").setFontWeight("bold");
+      tempSheet.getRange(kyRow + 4, cotKy1).setValue(mauQA ? "QA Ban Giám hiệu" : "Lê Thanh Tâm").setFontWeight("bold");
+      tempSheet.getRange(kyRow + 4, cotKy2).setValue(mauQA ? "QA Tổ trưởng CSHS" : "Nguyễn Thị Xuân Đào").setFontWeight("bold");
+
+      // QA chỉ tìm mẫu PCN giả trong chính workbook đã cấu hình.
+      // Hệ thống đang vận hành vẫn dùng nguyên file mẫu PCN hiện tại.
+      try {
+        var sourceSS = mauQA ? ss : SpreadsheetApp.openById("1Vlm0tRvP1jEXaXcSvYN9bjTKHDuAcCwfoeEZX41wMA0");
+        ["PCN_lop1", "PCN_1co2lop"].forEach(function(tenTab) {
+          var src = sourceSS.getSheetByName(tenTab);
+          if (src) {
+            var copied = src.copyTo(tempExportSS);
+            copied.setName(src.getName());
+            copied.getRange("A7").setValue(tenThangHienThi);
+          }
+        });
+      } catch (e) {
+        Logger.log("Lỗi khi mở/copy file nguồn: " + e.toString());
+      }
+
+      SpreadsheetApp.flush();
+      var xlsx = xuatSpreadsheetXlsx(tempId);
+      return {
+        success: true,
+        base64: Utilities.base64Encode(xlsx.getBytes()),
+        fileName: baseFileName + ".xlsx"
+      };
+    } finally {
+      // Chỉ dọn chính file tạm đã tạo, sau khi đã lấy nội dung XLSX.
+      DriveApp.getFileById(tempId).setTrashed(true);
+    }
   });
 }

@@ -15,6 +15,13 @@ Với môi trường thử nghiệm mới, dùng dự án Apps Script và bảng
 chế độ này, thiếu mẫu là lỗi và hệ thống không dùng mẫu thật. Không đặt thuộc tính
 này cho dự án đang vận hành nếu muốn giữ các mẫu hiện có.
 
+Xuất Excel Trông trưa cũng tôn trọng chế độ QA này: chỉ sao chép các tab
+`PCN_lop1`, `PCN_1co2lop` nếu có trong workbook QA, dùng tên ký giả, không
+mở file PCN thật. Nút **Xuất Excel** nằm cạnh tháng ở tab **Thống kê**;
+cả bảng và file xuất dùng chung hàm tổng hợp từ các bản ghi đã lưu.
+File XLSX được tạo trong một workbook tạm riêng, tải nội dung trước khi thu
+dọn; không tạo/xóa tab tạm trong workbook năm học.
+
 File xuất KPI tạm được đặt tên và đánh dấu theo ID của dự án Apps Script; chỉ
 các file do chính dự án đó tạo mới có thể được thu dọn tự động. File tạm cũ
 không có dấu nhận diện sẽ không bị xóa tự động.

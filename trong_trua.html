@@ -89,7 +89,6 @@
 
     <div class="tt-action-bar">
       <button type="button" class="tt-btn-save" id="ttBtnLuu" onclick="ttLuu()">💾 Lưu</button>
-      <button type="button" class="tt-btn-excel" onclick="ttXuatExcel()">📥 Excel</button>
     </div>
   </div>
 
@@ -106,6 +105,7 @@
         <label for="ttTkThang">Tháng</label>
         <input type="month" id="ttTkThang" onchange="ttTaiThongKe()">
       </div>
+      <button type="button" class="tt-btn-excel" id="ttBtnXuatExcel" onclick="ttXuatExcel()" disabled>📥 Xuất Excel</button>
     </div>
     <div id="ttTkTomTat" class="tt-tk-summary"></div>
     <div id="ttTkCanhBao" class="tt-conflict-warning" role="status" hidden></div>
