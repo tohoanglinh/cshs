@@ -1,5 +1,11 @@
 <?!= include('trong_trua_CSS'); ?>
 
+<div class="tt-bottom-nav">
+  <button type="button" class="tt-nav-item active" onclick="ttChuyenTab('nhap')">Nhập</button>
+  <button type="button" class="tt-nav-item" onclick="ttChuyenTab('tracuu')">Tra cứu</button>
+  <button type="button" class="tt-nav-item" onclick="ttChuyenTab('thongke')">Thống kê</button>
+</div>
+
 <div class="tt-container">
   <!-- TAB 1: NHẬP -->
   <div id="tt-tab-nhap" class="tt-tab-content active">
@@ -88,14 +94,17 @@
 
   <!-- TAB 2: TRA CỨU -->
   <div id="tt-tab-tracuu" class="tt-tab-content">
-    <h2>📅 Tra cứu lịch trông trưa</h2>
-    <div class="tt-form-row">
-      <div class="tt-form-group">
-        <label for="ttTcThang">Tháng tra cứu</label>
-        <input type="month" id="ttTcThang" onchange="ttTaiDanhSachThang_()">
+    <div class="tt-lookup-header">
+      <h2>Danh sách trông trưa <span class="tt-lookup-month" id="ttThangHienThi"></span></h2>
+      <div class="tt-form-row">
+        <div class="tt-form-group">
+          <label for="ttTcThang">Tháng tra cứu</label>
+          <input type="month" id="ttTcThang" onchange="ttTaiDanhSachThang_()">
+        </div>
+        <button type="button" class="tt-btn-refresh" id="ttBtnTaiLaiThang" onclick="ttTaiDanhSachThang_(true)">↻ Tải lại</button>
       </div>
-      <button type="button" class="tt-btn-refresh" id="ttBtnTaiLaiThang" onclick="ttTaiDanhSachThang_(true)">↻ Tải lại</button>
     </div>
+    <div id="ttCanhBaoThang" class="tt-conflict-warning" role="status" hidden></div>
     <div class="tt-lookup-filters" role="group" aria-label="Bộ lọc danh sách trông trưa">
       <div class="tt-form-group">
         <label for="ttTcLocHoTen">Họ và tên</label>
@@ -111,10 +120,8 @@
       </div>
       <button type="button" class="tt-btn-clear-filters" id="ttTcXoaLoc" onclick="ttXoaBoLocTraCuu_()" disabled>Xóa bộ lọc</button>
     </div>
-    <div class="tt-section-title">Danh sách trông trưa tháng <span id="ttThangHienThi"></span></div>
     <div id="ttTcKetQua" class="tt-lookup-results" role="status" aria-live="polite" hidden></div>
     <p class="tt-lookup-hint">Chọn một ngày để mở lịch của ngày đó ở tab Nhập.</p>
-    <div id="ttCanhBaoThang" class="tt-conflict-warning" role="status" hidden></div>
     <div id="ttDanhSachThang" aria-busy="false">
       <div class="tt-empty">Chọn tháng để xem lịch đã lưu.</div>
     </div>
@@ -134,13 +141,6 @@
     <div id="ttTkCanhBao" class="tt-conflict-warning" role="status" hidden></div>
     <div id="ttTkBang"><div class="tt-empty">Đang tải dữ liệu...</div></div>
   </div>
-</div>
-
-<!-- Navigation Bar -->
-<div class="tt-bottom-nav">
-  <button type="button" class="tt-nav-item active" onclick="ttChuyenTab('nhap')">Nhập</button>
-  <button type="button" class="tt-nav-item" onclick="ttChuyenTab('tracuu')">Tra cứu</button>
-  <button type="button" class="tt-nav-item" onclick="ttChuyenTab('thongke')">Thống kê</button>
 </div>
 
 <?!= include('trong_trua_JS'); ?>

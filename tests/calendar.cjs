@@ -47,7 +47,7 @@ assert.equal(opened,false);
 const select = {value:'2627',selectedOptions:[{dataset:{start:'2026-09-01',end:'2027-08-31',date:'2026-09-01'}}]};
 const fields = [{id:'tcTuNgay',type:'date'},{id:'dvThang',type:'month'},{id:'filterTuNgay',type:'date'}];
 ctx.document = {
-  getElementById: id => id === 'globalSelectNamHoc' ? select : {replaceChildren(){}},
+  getElementById: id => id === 'globalSelectNamHoc' ? select : id === 'sidebarModules' ? null : {replaceChildren(){}},
   querySelectorAll: query => query.startsWith('input') ? fields : [],
   addEventListener(){}
 };

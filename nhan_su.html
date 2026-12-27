@@ -1,5 +1,11 @@
 <?!= include('nhan_su_CSS'); ?>
 
+<div class="ns-nav-bar">
+  <button id="btnTabDS" class="ns-nav-btn active" onclick="nsChuyenTab('danhSach')">Danh sách</button>
+  <button id="btnTabCapNhat" class="ns-nav-btn" onclick="nsChuyenTab('capNhat')">Cập nhật</button>
+  <button id="btnTabThongKe" class="ns-nav-btn" onclick="nsChuyenTab('thongKe')">Thống kê</button>
+</div>
+
 <div class="ns-container">
   <div class="ns-header">
     <h3 style="margin: 0; color: #2c3e50;">👩‍🏫 Quản Lý Nhân Sự CSHS</h3>
@@ -101,13 +107,6 @@
       <div class="ns-empty" id="chartThamNienEmpty" style="display:none;">Chưa có dữ liệu Thâm niên.</div>
     </div>
   </div>
-</div>
-
-<!-- THANH NÚT ĐIỀU HƯỚNG -->
-<div class="ns-nav-bar">
-  <button id="btnTabDS" class="ns-nav-btn active" onclick="nsChuyenTab('danhSach')">Danh sách</button>
-  <button id="btnTabCapNhat" class="ns-nav-btn" onclick="nsChuyenTab('capNhat')">Cập nhật</button>
-  <button id="btnTabThongKe" class="ns-nav-btn" onclick="nsChuyenTab('thongKe')">Thống kê</button>
 </div>
 
 <?!= include('nhan_su_JS'); ?>

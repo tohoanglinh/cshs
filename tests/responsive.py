@@ -1,9 +1,9 @@
 """Run from repo root with Python Playwright and Chromium installed."""
 import json
+import os
 import subprocess
 import sys
 import re
-import shutil
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
@@ -46,7 +46,7 @@ modules = [
 ]
 
 with sync_playwright() as pw:
-    browser = pw.chromium.launch(executable_path=shutil.which('chromium'))
+    browser = pw.chromium.launch(executable_path=os.environ.get("CSHS_TEST_CHROMIUM"))
     for width, height in [(1920,1080),(1366,768),(414,896),(393,852),(320,640),(852,393)]:
         page = browser.new_page(viewport=dict(width=width, height=height))
         page.set_default_timeout(2000)
@@ -60,6 +60,10 @@ with sync_playwright() as pw:
 
         cards = page.locator('.menu-card')
         assert cards.count() == 6
+        sidebar = page.locator('.app-sidebar')
+        assert sidebar.is_visible() == (width >= 1100)
+        assert sidebar.locator('.sidebar-link').count() == 6
+        assert page.evaluate("getComputedStyle(document.body).color") == 'rgb(21, 35, 59)'
         assert page.evaluate("""[...document.querySelectorAll('input,textarea,select')]
             .every(el => el.type === 'hidden' || el.labels.length || el.ariaLabel)""")
         for i in range(6):
@@ -67,6 +71,10 @@ with sync_playwright() as pw:
             card = cards.nth(i)
             card.click()
             assert page.inner_text('#moduleName') == card.text_content().strip()
+            module = card.get_attribute('aria-controls')
+            assert sidebar.locator('[aria-current="page"]').get_attribute('aria-controls') == module
+            if width >= 1100:
+                assert page.locator('#'+module).bounding_box()['x'] >= sidebar.bounding_box()['width']
             check()
             assert page.get_attribute('#moduleStatus', 'data-kind') == 'loading'
             if i == 0:
@@ -274,6 +282,10 @@ with sync_playwright() as pw:
                 assert '1/2 người' in page.inner_text('#ttDanhSachThang')
                 assert '1 ngày · 1 lượt' in page.inner_text('#ttTcKetQua')
                 assert page.is_visible('#ttCanhBaoThang')
+                assert page.locator('.tt-lookup-person').count() == 1
+                assert page.locator('.tt-lookup-dept').inner_text().endswith('Y tế')
+                assert page.locator('.tt-lookup-class').inner_text().endswith('4 A1')
+                assert page.locator('.tt-lookup-columns').is_visible() == (width > 650)
                 page.fill('#ttTcLocBoPhan', 'Y TE')
                 page.fill('#ttTcLocLop', ' 4a1 ')
                 assert page.locator('#ttDanhSachThang .tt-month-day-card').count() == 1
@@ -386,6 +398,11 @@ with sync_playwright() as pw:
             for tab in tabs.all():
                 box = tab.bounding_box()
                 assert box['height'] >= 44 and box['y'] + box['height'] <= height
+                assert page.evaluate("(el) => parseFloat(getComputedStyle(el).fontSize) >= 16", tab.element_handle())
+                if width >= 1100:
+                    assert tab.evaluate("el=>getComputedStyle(el.parentElement).position") == 'sticky'
+                else:
+                    assert tab.evaluate("el=>getComputedStyle(el.parentElement).position") == 'fixed'
                 tab.press('Enter')
                 assert tab.get_attribute('aria-pressed') == 'true'
                 check()
@@ -393,6 +410,23 @@ with sync_playwright() as pw:
             assert card.is_visible()
             assert card.evaluate("el => el === document.activeElement")
         assert page.inner_text('#visitedCount') == '6'
+        if width >= 1100:
+            # Direct desktop links use the same state and preserve an unsaved report.
+            report = sidebar.locator('[aria-controls="cshsPage"]')
+            gate = sidebar.locator('[aria-controls="trucCongPage"]')
+            report.click()
+            page.evaluate("requests.layDanhSachLop.ok(['1A'])")
+            page.evaluate("data => requests.bcLayDanhMucLoi.ok(data)", calls['bcLayDanhMucLoi'])
+            page.locator('.nav-item').first.click()
+            page.fill('#ghichuGioAn','QA sidebar draft')
+            gate.click()
+            assert 'Chưa lưu' in report.inner_text()
+            assert sidebar.locator('[aria-current="page"]').get_attribute('aria-controls') == 'trucCongPage'
+            report.click()
+            assert page.input_value('#ghichuGioAn') == 'QA sidebar draft'
+            page.fill('#ghichuGioAn','')
+            page.click('.back-home')
+            assert sidebar.locator('.sidebar-brand').get_attribute('aria-current') == 'page'
         page.evaluate("""window.confirm = () => true;
             const year = document.querySelector('#globalSelectNamHoc');
             const next = year.selectedOptions[0].cloneNode(true);
