@@ -127,6 +127,11 @@ with sync_playwright() as pw:
                 # without requiring a physical key-release event.
                 page.fill('#inputSearch', 'no matching QA employee')
                 assert 'Chưa có dữ liệu.' in page.inner_text('#tbNhanSuBody')
+                # Reload after save/open must preserve the active filter, not show all rows.
+                page.evaluate('nsTaiDanhSach()')
+                page.evaluate('data => requests.nsLayDanhSach.ok(data)', calls['nsLayDanhSach'])
+                assert page.input_value('#inputSearch') == 'no matching QA employee'
+                assert 'Chưa có dữ liệu.' in page.inner_text('#tbNhanSuBody')
                 page.fill('#inputSearch', 'QA Alpha')
                 assert 'QA Alpha' in page.inner_text('#tbNhanSuBody')
                 page.fill('#inputSearch', '')
@@ -161,10 +166,49 @@ with sync_playwright() as pw:
                 page.fill('#ttHoTen', '')
                 assert page.input_value('#ttBoPhan') == ''
 
-                # An occupied class must still accept the new assignment,
-                # immediately show the red warning, and allow saving.
                 day = page.input_value('#ttTuNgay')
                 source = [{'ngay': day, 'hoTen': 'QA Alpha', 'boPhan': 'CSHS', 'lop': '1A'}]
+
+                # A failed holiday read is not an empty holiday calendar.
+                assert page.is_disabled('#ttBtnLuu')
+                page.evaluate("requests.ttLayNgayNghi.fail('offline')")
+                assert 'Không thể tải ngày nghỉ' in page.inner_text('#ttGhiChuKhoangNgay')
+                assert page.is_disabled('#ttBtnThem')
+                assert page.is_disabled('#ttBtnLuu')
+                page.evaluate('ttLuu()')
+                assert page.evaluate('requestCounts.ttLuuTheoKhoangNgay || 0') == 0
+                page.locator('#ttGhiChuKhoangNgay button').click()
+                page.evaluate('requests.ttLayNgayNghi.ok([])')
+                assert page.is_enabled('#ttBtnLuu')
+
+                # Slow and invalidated range callbacks cannot unlock a new range.
+                page.fill('#ttDenNgay', '2026-10-02')
+                page.evaluate('window.ttOldRange = requests.ttLayTheoKhoangNgay')
+                page.fill('#ttDenNgay', '2026-10-03')
+                page.evaluate('data => ttOldRange.ok(data)', source)
+                assert 'Đang tải' in page.inner_text('#ttDanhSachNgay')
+                assert page.is_disabled('#ttBtnLuu')
+                page.evaluate("requests.ttLayTheoKhoangNgay.fail('offline')")
+                assert 'Không thể tải' in page.inner_text('#ttDanhSachNgay')
+                assert page.is_disabled('#ttBtnThem')
+                assert page.is_disabled('#ttBtnLuu')
+                page.evaluate('ttLuu()')
+                assert page.evaluate('requestCounts.ttLuuTheoKhoangNgay || 0') == 0
+                page.locator('#ttGhiChuKhoangNgay button').click()
+                page.evaluate('requests.ttLayTheoKhoangNgay.ok([])')
+                assert 'Chưa có ai' in page.inner_text('#ttDanhSachNgay')
+                assert page.is_enabled('#ttBtnLuu')  # confirmed empty, not failure
+                page.fill('#ttDenNgay', '2026-10-04')
+                page.evaluate('window.ttInvalidRange = requests.ttLayTheoKhoangNgay')
+                page.fill('#ttDenNgay', '2026-09-30')
+                page.evaluate('data => ttInvalidRange.ok(data)', source)
+                assert 'khoảng ngày hợp lệ' in page.inner_text('#ttDanhSachNgay')
+                assert page.is_disabled('#ttBtnLuu')
+                page.fill('#ttDenNgay', day)
+                page.evaluate('data => requests.ttLayTheoKhoangNgay.ok(data)', source)
+
+                # An occupied class must still accept the new assignment,
+                # immediately show the red warning, and allow saving.
                 page.evaluate('data => requests.ttLayTheoKhoangNgay.ok(data)', source)
                 page.fill('#ttDenNgay', '2026-10-02')
                 page.evaluate('data => requests.ttLayTheoKhoangNgay.ok(data)', source)
@@ -190,6 +234,7 @@ with sync_playwright() as pw:
                 page.click('#ttBtnLuu')
                 saved = page.evaluate('requests.ttLuuTheoKhoangNgay.args[3]')
                 assert len(saved) == 2 and {r['hoTen'] for r in saved} == {'QA Alpha', 'QA Beta'}
+                assert page.evaluate('requests.ttLuuTheoKhoangNgay.args[4]') == source
                 page.evaluate("requests.ttLuuTheoKhoangNgay.ok({success:true})")
                 # Changing the second assignment to another class clears the warning.
                 page.fill('#ttHoTen', 'QA Beta')
@@ -361,6 +406,10 @@ with sync_playwright() as pw:
         # The report result contains row indices tied to the previous year.
         page.evaluate("requests.bcLayDanhSach.ok([{rowIndex:2,lop:'QA stale report'}])")
         assert 'QA stale report' not in page.text_content('#listBaoCao')
+        page.evaluate("requests.ttLayTheoKhoangNgay.ok([{ngay:'2026-10-01',hoTen:'QA stale lunch'}])")
+        page.evaluate("requests.ttLayNgayNghi.ok([{ngay:'2026-10-01',lyDo:'QA stale holiday'}])")
+        assert 'QA stale lunch' not in page.text_content('#ttDanhSachNgay')
+        assert 'QA stale holiday' not in page.text_content('#ttDanhSachNghi')
         assert page.inner_text('#visitedCount') == '0'
         print(width, height, 'passed')
         page.close()

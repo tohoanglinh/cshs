@@ -1,7 +1,28 @@
 <script>
   var nsHeaders = [];
+  var nsDaTai = false;
   var nsDataGV = [];
   var nsChartInstances = {};
+  var nsChartLoad = null;
+  var nsChartRenderSeq = 0;
+
+  // Chỉ tải thư viện biểu đồ khi mở Thống kê có dữ liệu cần vẽ.
+  function nsEnsureChart_() {
+    if (typeof Chart === 'function') return Promise.resolve();
+    if (nsChartLoad) return nsChartLoad;
+    nsChartLoad = new Promise(function(resolve, reject) {
+      var script = document.createElement('script');
+      script.src = 'https://cdn.jsdelivr.net/npm/chart.js@4';
+      script.async = true;
+      script.onload = function() {
+        if (typeof Chart === 'function') resolve();
+        else { script.remove(); nsChartLoad = null; reject(new Error('Không thể tải biểu đồ.')); }
+      };
+      script.onerror = function() { script.remove(); nsChartLoad = null; reject(new Error('Không thể tải biểu đồ.')); };
+      document.head.appendChild(script);
+    });
+    return nsChartLoad;
+  }
 
   function nsKhoiTao() {
     nsTaiDanhSach();
@@ -43,6 +64,9 @@
   }
 
   function nsTaiDanhSach() {
+    nsDaTai = false;
+    document.getElementById('btnLuuNhanSu').disabled = true;
+    document.getElementById('btnXoaGV').disabled = true;
     document.getElementById('tbNhanSuBody').innerHTML = '<tr><td style="text-align: center;">Đang tải dữ liệu...</td></tr>';
 
     uxRequest('nhanSuPage', r => r.data, function(res) {
@@ -60,9 +84,12 @@
 
         nsHeaders = res.headers || [];
         nsDataGV = res.data || [];
+        nsDaTai = nsHeaders.length > 0;
+        document.getElementById('btnLuuNhanSu').disabled = !nsDaTai;
+        document.getElementById('btnXoaGV').disabled = !nsDaTai;
 
         nsTaoTieuDeBang_(nsHeaders);
-        nsHienThiBang_(nsDataGV);
+        nsTimKiem(); // Giữ kết quả khớp bộ lọc đang hiển thị khi tải lại.
         nsCapNhatDropdownForm_(nsDataGV);
         nsTaoFormInputDong_(nsHeaders);
 
@@ -237,7 +264,12 @@
     }
   }
 
+  function nsSnapshotDong_(item) {
+    return item ? { headers: nsHeaders.slice(), values: item.values.slice() } : null;
+  }
+
   function nsLuuThongTin() {
+    if (!nsDaTai) return thongBaoToast('warning', 'Vui lòng tải danh sách nhân sự trước khi lưu.');
     var idx = document.getElementById('selectGVChon').value;
     var rowValues = [];
 
@@ -251,9 +283,10 @@
       rowValues.push(val);
     });
 
-    var rowNum = null;
+    var rowNum = null, snapshot = null;
     if (idx !== '' && nsDataGV[idx]) {
       rowNum = nsDataGV[idx].rowNum || nsDataGV[idx].rowIndex || null;
+      snapshot = nsSnapshotDong_(nsDataGV[idx]);
     }
 
     var btnLuu = document.getElementById('btnLuuNhanSu');
@@ -283,10 +316,11 @@
         khoiPhucNutLuu();
         thongBaoToast('error', 'Lỗi hệ thống: ' + ((err && err.message) ? err.message : err));
       })
-      .nsLuu(maNamHocHienTai(), rowValues, rowNum);
+      .nsLuu(maNamHocHienTai(), rowValues, rowNum, snapshot);
   }
 
   function nsXoaNhanSu() {
+    if (!nsDaTai) return thongBaoToast('warning', 'Vui lòng tải danh sách nhân sự trước khi xóa.');
     var idx = document.getElementById('selectGVChon').value;
     if (idx === '' || idx === null || idx === undefined) {
       thongBaoToast('warning', 'Vui lòng chọn 1 nhân sự từ danh sách để xóa!');
@@ -294,7 +328,9 @@
     }
 
     var item = nsDataGV[idx];
+    if (!item) return;
     var rowNum = item.rowNum || item.rowIndex;
+    var namHoc = maNamHocHienTai(), phien = uxStates, snapshot = nsSnapshotDong_(item);
 
     Swal.fire({
       title: 'Xác nhận xóa?',
@@ -306,22 +342,20 @@
       confirmButtonText: 'Đồng ý xóa',
       cancelButtonText: 'Hủy'
     }).then(function(result) {
-      if (!result.isConfirmed) return;
-      google.script.run
-        .withSuccessHandler(function(res) {
-          if (res.success) {
+      if (!result.isConfirmed || phien !== uxStates || namHoc !== maNamHocHienTai()) return;
+      uxRequest('nhanSuPage', null, function(res) {
+          if (res && res.success) {
             uxStaffEdited = false;
             thongBaoToast('success', res.message);
             nsTaiDanhSach();
             nsChuyenTab('danhSach');
           } else {
-            thongBaoToast('error', 'Lỗi: ' + res.message);
+            thongBaoToast('error', 'Lỗi: ' + ((res && res.message) || 'Không thể xóa nhân sự.'));
           }
-        })
-        .withFailureHandler(function(err) {
+        }, function(err) {
           thongBaoToast('error', 'Lỗi hệ thống: ' + ((err && err.message) ? err.message : err));
         })
-        .nsXoa(maNamHocHienTai(), rowNum);
+        .nsXoa(namHoc, rowNum, snapshot);
     });
   }
 
@@ -427,8 +461,34 @@
       });
     }
 
-    nsVeBieuDoTron_('chartTrinhDo', 'chartTrinhDoEmpty', nhomTrinhDo, coDuLieuTrinhDo, danhSachTrinhDo);
-    nsVeBieuDoCot_('chartThamNien', 'chartThamNienEmpty', nhomThamNien, demNam > 0);
+    var seq = ++nsChartRenderSeq, phien = uxStates;
+    var chartSlots = [
+      {canvas:'chartTrinhDo', empty:'chartTrinhDoEmpty', has:coDuLieuTrinhDo, emptyText:'Chưa có dữ liệu Trình độ.'},
+      {canvas:'chartThamNien', empty:'chartThamNienEmpty', has:demNam > 0, emptyText:'Chưa có dữ liệu Thâm niên.'}
+    ];
+    function ve_() {
+      chartSlots.forEach(function(x) { document.getElementById(x.empty).textContent = x.emptyText; });
+      nsVeBieuDoTron_('chartTrinhDo', 'chartTrinhDoEmpty', nhomTrinhDo, coDuLieuTrinhDo, danhSachTrinhDo);
+      nsVeBieuDoCot_('chartThamNien', 'chartThamNienEmpty', nhomThamNien, demNam > 0);
+    }
+    function trangThai_(text) {
+      chartSlots.forEach(function(x) {
+        nsResetChart_(x.canvas, x.empty, false);
+        document.getElementById(x.empty).textContent = x.has ? text : x.emptyText;
+      });
+    }
+    if (!coDuLieuTrinhDo && !demNam || typeof Chart === 'function') {
+      ve_();
+      return;
+    }
+    trangThai_('Đang tải biểu đồ…');
+    nsEnsureChart_().then(function() {
+      if (seq === nsChartRenderSeq && phien === uxStates && document.getElementById('tabThongKe').style.display === 'block') ve_();
+    }).catch(function() {
+      if (seq === nsChartRenderSeq && phien === uxStates && document.getElementById('tabThongKe').style.display === 'block') {
+        trangThai_('Không thể tải biểu đồ. Vui lòng mở lại tab Thống kê.');
+      }
+    });
   }
 
   function nsResetChart_(canvasId, emptyElId, coDuLieu) {
