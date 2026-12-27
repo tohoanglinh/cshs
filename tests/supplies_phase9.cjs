@@ -139,6 +139,46 @@ assert.equal(stats.tongDaChi,508500);
 assert.equal(ctx.dvLayTheoThang(year,'2027-08').daTonTai,false);
 assert.equal(ctx.dvLayTheoThang(year,'2026-08').daTonTai,false);
 assert.match(ctx.dvLayTheoThang(year,'2026-08').loi,/năm học/i);
+// Additional parity across the calendar-year boundary, blanks and malformed sheets.
+const parity=makeRuntime(source);
+parity.rows.Template_DNVT[0][2]='100000';
+delete parity.rows['Tháng 10.26'];
+delete parity.rows['Tháng 11.26'];
+parity.rows['Tháng 9.26']=month([[1,'QA Sep','Tờ',2,500,1000,'']],1000);
+parity.rows['Tháng 12.26']=month([[1,'QA Dec A','Tờ',2,3000,6000,'A'],blank(),['','  ','','','','',''],
+  [2,'QA Dec B','Hộp',1,1500,1500,'']],7500);
+parity.rows['Tháng 1.27']=month([[1,'QA Jan','Gói',3,3000,9000,'']],9000);
+const dec=parity.ctx.dvLayTheoThang(year,'2026-12');
+assert.equal(dec.tong,7500);
+assert.deepEqual(clone(dec.danhSach.map(row=>[row.tenMatHang,row.soLuong,row.donGia,row.thanhTien,row.ghiChu])),
+  [['QA Dec A',2,3000,6000,'A'],['QA Dec B',1,1500,1500,'']]);
+assert.equal(dec.nganSach.daChi,8500);
+assert.equal(dec.nganSach.conLai,91500);
+const jan=parity.ctx.dvLayTheoThang(year,'2027-01');
+assert.equal(jan.tong,9000);
+assert.equal(jan.nganSach.daChi,17500);
+assert.equal(jan.nganSach.conLai,82500);
+const missing=parity.ctx.dvLayTheoThang(year,'2026-11');
+assert.equal(missing.daTonTai,false);
+assert.equal(missing.loi,undefined);
+assert.equal(missing.danhSach.length,0);
+parity.rows['Tháng 11.26']=[...clone(labels),headers,[1,'QA Invalid footer','Tờ',1,1100,1100,'']];
+const broken=parity.ctx.dvLayTheoThang(year,'2026-11');
+assert.equal(broken.daTonTai,false);
+assert.ok(broken.loi && broken.loi.includes('TỔNG'),'Malformed existing sheet surfaces a load error');
+const later=parity.ctx.dvLayTheoThang(year,'2026-12');
+assert.ok(later.loi && later.loi.includes('Tháng 11.26'),'Malformed PRIOR month must not silently undercount cumulative expense');
+assert.equal(parity.ctx.dvThongKe(year).success,false,'Annual statistics fail rather than show understated total');
+const untouched=clone(parity.rows['Tháng 12.26']);
+const deletePrior=parity.ctx.dvXoaMatHang(year,'2026-12',0,dec.danhSach[0].dauVet);
+assert.equal(deletePrior.success,false);
+assert.match(deletePrior.message,/Tháng 11.26/);
+assert.equal(parity.ctx.dvSuaMatHang(year,'2026-12',0,updatedItem,'QA Dec A',dec.danhSach[0].dauVet).success,false);
+assert.equal(parity.ctx.dvLuuDeNghi({maNamHoc:year,thangSuDung:'2026-12',danhSachMatHang:[updatedItem]}).success,false);
+assert.deepEqual(parity.rows['Tháng 12.26'],untouched,'Malformed prior month blocks all writes before changing chosen month');
+delete parity.rows['Tháng 11.26'];
+assert.equal(parity.ctx.dvLayTheoThang(year,'2026-12').nganSach.daChi,8500,'Missing prior month is allowed');
+assert.equal(parity.ctx.dvThongKe(year).success,true);
 // Client must pass the same full token to both mutators; syntax check.
 new vm.Script(client.replace(/<\/?script>/g,''));
 assert.ok(client.includes('.dvXoaMatHang(namHoc, thang, idx, item.dauVet)'));
