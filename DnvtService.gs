@@ -45,29 +45,59 @@ function dvNamDayDu_(maNamHoc, haiSoCuoiNam) {
   return 2000 + parseInt(target, 10);
 }
 
-function dvTimOTrongVung_(sheet, chuoiTim, hangBatDau, hangKetThuc, kieuKhop) {
-  var lastCol = sheet.getLastColumn();
-  var soHang = hangKetThuc - hangBatDau + 1;
-  if (lastCol < 1 || soHang < 1) return null;
+// Ảnh dữ liệu chỉ dùng trong một yêu cầu server, không lưu qua phiên/năm học.
+function dvDocSheet_(sheet) {
+  var lastRow = sheet.getLastRow(), lastCol = sheet.getLastColumn();
+  return lastRow > 0 && lastCol > 0 ? sheet.getRange(1, 1, lastRow, lastCol).getValues() : [];
+}
 
-  var values = sheet.getRange(hangBatDau, 1, soHang, lastCol).getValues();
+function dvGiaTriTuMang_(values, hang, cot) {
+  var row = values[hang - 1];
+  return row && row[cot - 1] !== undefined ? row[cot - 1] : "";
+}
+
+function dvTimTrongMang_(values, chuoiTim, hangBatDau, hangKetThuc, kieuKhop) {
   var target = boDauTiengVietGS(chuoiTim).trim();
-
-  for (var r = 0; r < values.length; r++) {
+  for (var r = hangBatDau - 1; r < Math.min(hangKetThuc, values.length); r++) {
     for (var c = 0; c < values[r].length; c++) {
       var cell = boDauTiengVietGS(values[r][c]).trim();
       if (!cell) continue;
       var match = (kieuKhop === "chua") ? (cell.indexOf(target) !== -1) : (cell.indexOf(target) === 0);
-      if (match) return { row: hangBatDau + r, col: c + 1 };
+      if (match) return { row: r + 1, col: c + 1 };
     }
   }
   return null;
 }
 
-function dvTimONhan_(sheet, chuoiTim, kieuKhop) {
-  var lastRow = sheet.getLastRow();
-  if (lastRow < 1) return null;
-  return dvTimOTrongVung_(sheet, chuoiTim, 1, lastRow, kieuKhop);
+function dvTimONhan_(sheet, chuoiTim, kieuKhop, values) {
+  values = values || dvDocSheet_(sheet);
+  return dvTimTrongMang_(values, chuoiTim, 1, values.length, kieuKhop);
+}
+
+// Giữ đúng quy tắc bỏ qua hàng trống của phiếu, kể cả hàng có giá trị 0.
+function dvDocMatHang_(values, ct, hang) {
+  var ten = dvGiaTriTuMang_(values, hang, ct.colTenMH);
+  if (!ten || ten.toString().trim() === "") return null;
+  var item = {
+    tenMatHang: ten,
+    dvt: dvGiaTriTuMang_(values, hang, ct.colDVT),
+    soLuong: dvGiaTriTuMang_(values, hang, ct.colSL),
+    donGia: dvGiaTriTuMang_(values, hang, ct.colDonGia),
+    thanhTien: dvGiaTriTuMang_(values, hang, ct.colThanhTien),
+    ghiChu: dvGiaTriTuMang_(values, hang, ct.colGhiChu)
+  };
+  // Không đổi cấu trúc Sheet: đối chiếu cả vị trí vật lý và nội dung trước khi sửa/xóa.
+  item.dauVet = JSON.stringify([hang, item.tenMatHang, item.dvt, item.soLuong, item.donGia, item.thanhTien, item.ghiChu]);
+  return item;
+}
+
+function dvDocDanhSach_(values, ct) {
+  var result = [];
+  for (var hang = ct.hangHeader + 1; hang < ct.hangTong; hang++) {
+    var item = dvDocMatHang_(values, ct, hang);
+    if (item) result.push({ hang: hang, item: item });
+  }
+  return result;
 }
 
 function dvOGiaTriKeBen_(sheet, hang, cotNhan) {
@@ -78,29 +108,30 @@ function dvOGiaTriKeBen_(sheet, hang, cotNhan) {
 }
 
 function dvDienThongTinCoDinh_(sheet, nam, thang) {
+  var values = dvDocSheet_(sheet);
   var vt;
-  vt = dvTimONhan_(sheet, "Ngày đề nghị:", "batdau");
+  vt = dvTimONhan_(sheet, "Ngày đề nghị:", "batdau", values);
   if (vt) dvOGiaTriKeBen_(sheet, vt.row, vt.col)
     .setValue(Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "dd/MM/yyyy"));
 
-  vt = dvTimONhan_(sheet, "Người đề xuất", "batdau");
+  vt = dvTimONhan_(sheet, "Người đề xuất", "batdau", values);
   if (vt) dvOGiaTriKeBen_(sheet, vt.row, vt.col).setValue(DNVT_NGUOI_DE_NGHI);
 
-  vt = dvTimONhan_(sheet, "Trưởng phòng", "batdau");
+  vt = dvTimONhan_(sheet, "Trưởng phòng", "batdau", values);
   if (vt) dvOGiaTriKeBen_(sheet, vt.row, vt.col).setValue(DNVT_TRUONG_PHONG);
 
-  vt = dvTimONhan_(sheet, "Phòng/Bộ phận", "batdau");
+  vt = dvTimONhan_(sheet, "Phòng/Bộ phận", "batdau", values);
   if (vt) dvOGiaTriKeBen_(sheet, vt.row, vt.col).setValue(DNVT_PHONG_BO_PHAN);
 
-  vt = dvTimONhan_(sheet, "Ngày sử dụng", "batdau");
+  vt = dvTimONhan_(sheet, "Ngày sử dụng", "batdau", values);
   if (vt) {
     var thangPad = (thang < 10 ? "0" : "") + thang;
     dvOGiaTriKeBen_(sheet, vt.row, vt.col).setValue("Tháng " + thangPad + "/" + nam);
   }
 }
 
-function dvLayHoacTaoSheet_(maNamHoc, nam, thang) {
-  var ss = moFileNamHoc(maNamHoc);
+function dvLayHoacTaoSheet_(maNamHoc, nam, thang, ss) {
+  ss = ss || moFileNamHoc(maNamHoc);
   var tenSheetThang = dvTenSheetThang_(nam, thang);
   var sheet = ss.getSheetByName(tenSheetThang);
 
@@ -118,8 +149,9 @@ function dvLayHoacTaoSheet_(maNamHoc, nam, thang) {
   return sheet;
 }
 
-function dvLayCauTrucBang_(sheet) {
-  var viTriHeader = dvTimONhan_(sheet, "TÊN MẶT HÀNG", "chua");
+function dvLayCauTrucBang_(sheet, values) {
+  values = values || dvDocSheet_(sheet);
+  var viTriHeader = dvTimONhan_(sheet, "TÊN MẶT HÀNG", "chua", values);
   if (!viTriHeader) {
     throw new Error("Không tìm thấy tiêu đề cột 'TÊN MẶT HÀNG' trong sheet '" + sheet.getName() + "'. Kiểm tra lại cấu trúc Template_DNVT.");
   }
@@ -141,7 +173,7 @@ function dvLayCauTrucBang_(sheet) {
     sheet.insertColumnsAfter(sheet.getMaxColumns(), ct.colGhiChu - sheet.getMaxColumns());
   }
 
-  var viTriTong = dvTimOTrongVung_(sheet, "TỔNG", hangHeader + 1, sheet.getLastRow(), "batdau");
+  var viTriTong = dvTimTrongMang_(values, "TỔNG", hangHeader + 1, values.length, "batdau");
   if (!viTriTong) {
     throw new Error("Không tìm thấy dòng 'TỔNG' phía dưới bảng hàng hóa trong sheet '" + sheet.getName() + "'. Kiểm tra lại cấu trúc Template_DNVT.");
   }
@@ -158,21 +190,17 @@ function dvTimDongMatHang_(maNamHoc, thangSuDung, viTriDong) {
   var sheet = ss.getSheetByName(dvTenSheetThang_(nam, thang));
   if (!sheet) return { loi: "Chưa có phiếu đề nghị của tháng này!" };
 
-  var ct = dvLayCauTrucBang_(sheet);
-  var danhSachHang = [];
-  for (var r = ct.hangHeader + 1; r < ct.hangTong; r++) {
-    var ten = sheet.getRange(r, ct.colTenMH).getValue();
-    if (ten && ten.toString().trim() !== "") danhSachHang.push(r);
-  }
-
-  var hang = danhSachHang[viTriDong];
-  if (!hang) return { loi: "Không tìm thấy mặt hàng!" };
-  return { sheet: sheet, ct: ct, hang: hang, nam: nam, thang: thang };
+  var values = dvDocSheet_(sheet);
+  var ct = dvLayCauTrucBang_(sheet, values);
+  var row = dvDocDanhSach_(values, ct)[viTriDong];
+  if (!row) return { loi: "Không tìm thấy mặt hàng!" };
+  return { ss: ss, sheet: sheet, ct: ct, hang: row.hang, item: row.item, nam: nam, thang: thang };
 }
 
-function dvTinhDaChi_(maNamHoc, namChon, thangChon) {
-  var ss = moFileNamHoc(maNamHoc);
+function dvTinhDaChi_(maNamHoc, namChon, thangChon, ss, selected) {
+  ss = ss || moFileNamHoc(maNamHoc);
   var mocChon = namChon * 12 + thangChon;
+  var mocDau = namHocKhoangNam(maNamHoc).namBatDau * 12 + 9;
   var re = /^Tháng\s+(\d{1,2})\.(\d{2})$/;
   var tong = 0;
 
@@ -181,19 +209,21 @@ function dvTinhDaChi_(maNamHoc, namChon, thangChon) {
     if (!m) return;
     var thangSheet = parseInt(m[1], 10);
     var namSheet = dvNamDayDu_(maNamHoc, m[2]);
-    if (namSheet * 12 + thangSheet < namHocKhoangNam(maNamHoc).namBatDau * 12 + 9) return;
+    if (namSheet * 12 + thangSheet < mocDau) return;
     if (namSheet * 12 + thangSheet > mocChon) return;
 
     try {
-      var ct = dvLayCauTrucBang_(sh);
-      tong += Number(sh.getRange(ct.hangTong, ct.colThanhTien).getValue()) || 0;
+      var reuse = selected && sh.getName() === selected.name;
+      var values = reuse ? selected.values : dvDocSheet_(sh);
+      var ct = reuse && selected.ct ? selected.ct : dvLayCauTrucBang_(sh, values);
+      tong += Number(dvGiaTriTuMang_(values, ct.hangTong, ct.colThanhTien)) || 0;
     } catch (e) {}
   });
   return tong;
 }
 
-function dvLayNganSach_(maNamHoc, nam, thang) {
-  var ss = moFileNamHoc(maNamHoc);
+function dvLayNganSach_(maNamHoc, nam, thang, ss, selected) {
+  ss = ss || moFileNamHoc(maNamHoc);
   var sheet = ss.getSheetByName(dvTenSheetThang_(nam, thang));
   var template = ss.getSheetByName(DNVT_TEN_SHEET_TEMPLATE);
 
@@ -205,17 +235,19 @@ function dvLayNganSach_(maNamHoc, nam, thang) {
     }
   }
 
-  var daChi = dvTinhDaChi_(maNamHoc, nam, thang);
+  if (sheet && !selected) selected = { name: sheet.getName(), values: dvDocSheet_(sheet) };
+  var daChi = dvTinhDaChi_(maNamHoc, nam, thang, ss, selected);
   var conLai = budget - daChi;
 
   if (sheet) {
-    var vtBudgetThang = dvTimONhan_(sheet, "Chi phí ngân sách dự kiến", "chua");
+    var values = selected ? selected.values : dvDocSheet_(sheet);
+    var vtBudgetThang = dvTimONhan_(sheet, "Chi phí ngân sách dự kiến", "chua", values);
     if (vtBudgetThang) dvOGiaTriKeBen_(sheet, vtBudgetThang.row, vtBudgetThang.col).setValue(dvFormatTienVND(budget));
 
-    var vtDaChi = dvTimONhan_(sheet, "Số tiền đã chi", "chua");
+    var vtDaChi = dvTimONhan_(sheet, "Số tiền đã chi", "chua", values);
     if (vtDaChi) dvOGiaTriKeBen_(sheet, vtDaChi.row, vtDaChi.col).setValue(dvFormatTienVND(daChi));
 
-    var vtConLai = dvTimONhan_(sheet, "Ngân sách còn lại", "chua");
+    var vtConLai = dvTimONhan_(sheet, "Ngân sách còn lại", "chua", values);
     if (vtConLai) dvOGiaTriKeBen_(sheet, vtConLai.row, vtConLai.col).setValue(dvFormatTienVND(conLai));
   }
 
@@ -224,13 +256,12 @@ function dvLayNganSach_(maNamHoc, nam, thang) {
 
 function dvCapNhatSttVaTong_(sheet, ct) {
   var tt = 1;
-  for (var r = ct.hangHeader + 1; r < ct.hangTong; r++) {
-    var ten = sheet.getRange(r, ct.colTenMH).getValue();
-    if (ten && ten.toString().trim() !== "") {
-      sheet.getRange(r, ct.colTT).setValue(tt++);
-    } else {
-      sheet.getRange(r, ct.colTT).clearContent();
-    }
+  var soHang = ct.hangTong - ct.hangHeader - 1;
+  if (soHang > 0) {
+    var stt = sheet.getRange(ct.hangHeader + 1, ct.colTenMH, soHang, 1).getValues().map(function(row) {
+      return [row[0] && row[0].toString().trim() !== "" ? tt++ : ""];
+    });
+    sheet.getRange(ct.hangHeader + 1, ct.colTT, soHang, 1).setValues(stt);
   }
 
   var colChuTong = sheet.getRange(1, ct.colThanhTien).getA1Notation().replace(/[0-9]/g, "");
@@ -244,9 +275,11 @@ function dvCapNhatSttVaTong_(sheet, ct) {
 
 function dvThemMatHangVaoSheet_(sheet, ct, danhSachMoi) {
   var hangTrong = [];
-  for (var r = ct.hangHeader + 1; r < ct.hangTong; r++) {
-    var giaTri = sheet.getRange(r, ct.colTenMH).getValue();
-    if (!giaTri || giaTri.toString().trim() === "") hangTrong.push(r);
+  var soHang = ct.hangTong - ct.hangHeader - 1;
+  if (soHang > 0) {
+    sheet.getRange(ct.hangHeader + 1, ct.colTenMH, soHang, 1).getValues().forEach(function(row, i) {
+      if (!row[0] || row[0].toString().trim() === "") hangTrong.push(ct.hangHeader + 1 + i);
+    });
   }
 
   var soDongTao = danhSachMoi.length - hangTrong.length;
@@ -269,12 +302,9 @@ function dvThemMatHangVaoSheet_(sheet, ct, danhSachMoi) {
     var hang = hangTrong[idx];
     var soLuong = Number(item.soLuong) || 0;
     var donGia = Number(item.donGia) || 0;
-    sheet.getRange(hang, ct.colTenMH).setValue(item.tenMatHang || "");
-    sheet.getRange(hang, ct.colDVT).setValue(item.dvt || "");
-    sheet.getRange(hang, ct.colSL).setValue(soLuong);
-    sheet.getRange(hang, ct.colDonGia).setValue(donGia);
-    sheet.getRange(hang, ct.colThanhTien).setValue(soLuong * donGia);
-    sheet.getRange(hang, ct.colGhiChu).setValue(item.ghiChu || "");
+    sheet.getRange(hang, ct.colTenMH, 1, 6).setValues([[
+      item.tenMatHang || "", item.dvt || "", soLuong, donGia, soLuong * donGia, item.ghiChu || ""
+    ]]);
   });
 
   dvCapNhatSttVaTong_(sheet, ct);
@@ -379,10 +409,11 @@ function dvLuuDeNghi(data) {
       }
     });
 
-    var sheet = dvLayHoacTaoSheet_(data.maNamHoc, nam, thang);
+    var ss = moFileNamHoc(data.maNamHoc);
+    var sheet = dvLayHoacTaoSheet_(data.maNamHoc, nam, thang, ss);
     var ct = dvLayCauTrucBang_(sheet);
     dvThemMatHangVaoSheet_(sheet, ct, data.danhSachMatHang);
-    var nganSach = dvLayNganSach_(data.maNamHoc, nam, thang);
+    var nganSach = dvLayNganSach_(data.maNamHoc, nam, thang, ss);
 
     return {
       success: true,
@@ -408,30 +439,18 @@ function dvLayTheoThang(maNamHoc, thangSuDung) {
     var sheet = ss.getSheetByName(dvTenSheetThang_(nam, thang));
 
     if (!sheet) {
-      return { danhSach: [], tong: 0, daTonTai: false, nganSach: dvLayNganSach_(maNamHoc, nam, thang) };
+      return { danhSach: [], tong: 0, daTonTai: false, nganSach: dvLayNganSach_(maNamHoc, nam, thang, ss) };
     }
 
-    var ct = dvLayCauTrucBang_(sheet);
-    var danhSach = [];
-    for (var r = ct.hangHeader + 1; r < ct.hangTong; r++) {
-      var ten = sheet.getRange(r, ct.colTenMH).getValue();
-      if (!ten || ten.toString().trim() === "") continue;
-      danhSach.push({
-        tenMatHang: ten,
-        dvt: sheet.getRange(r, ct.colDVT).getValue(),
-        soLuong: sheet.getRange(r, ct.colSL).getValue(),
-        donGia: sheet.getRange(r, ct.colDonGia).getValue(),
-        thanhTien: sheet.getRange(r, ct.colThanhTien).getValue(),
-        ghiChu: sheet.getRange(r, ct.colGhiChu).getValue()
-      });
-    }
-
-    var tongTien = sheet.getRange(ct.hangTong, ct.colThanhTien).getValue();
+    var values = dvDocSheet_(sheet);
+    var ct = dvLayCauTrucBang_(sheet, values);
+    var danhSach = dvDocDanhSach_(values, ct).map(function(row) { return row.item; });
+    var tongTien = dvGiaTriTuMang_(values, ct.hangTong, ct.colThanhTien);
     return {
       danhSach: danhSach,
       tong: tongTien || 0,
       daTonTai: true,
-      nganSach: dvLayNganSach_(maNamHoc, nam, thang)
+      nganSach: dvLayNganSach_(maNamHoc, nam, thang, ss, { name: sheet.getName(), values: values, ct: ct })
     };
   } catch (err) {
     return { danhSach: [], tong: 0, daTonTai: false, loi: err.toString() };
@@ -439,16 +458,17 @@ function dvLayTheoThang(maNamHoc, thangSuDung) {
 }
 
 /** Xóa 1 mặt hàng đã lưu khỏi phiếu tháng. */
-function dvXoaMatHang(maNamHoc, thangSuDung, viTriDong) {
+function dvXoaMatHang(maNamHoc, thangSuDung, viTriDong, dauVetCu) {
   return cshsWithWriteLock_(function() { try {
     requireMonth_(maNamHoc, thangSuDung);
     var tim = dvTimDongMatHang_(maNamHoc, thangSuDung, viTriDong);
     if (tim.loi) return { success: false, message: tim.loi };
+    if (!dauVetCu || dauVetCu !== tim.item.dauVet) return dvBaoXungDot_();
 
     tim.sheet.deleteRow(tim.hang);
     tim.ct.hangTong -= 1;
     dvCapNhatSttVaTong_(tim.sheet, tim.ct);
-    var nganSach = dvLayNganSach_(maNamHoc, tim.nam, tim.thang);
+    var nganSach = dvLayNganSach_(maNamHoc, tim.nam, tim.thang, tim.ss);
 
     return { success: true, message: "Đã xóa mặt hàng khỏi phiếu!", nganSach: nganSach };
   } catch (err) {
@@ -456,42 +476,37 @@ function dvXoaMatHang(maNamHoc, thangSuDung, viTriDong) {
   } });
 }
 
-/** Sửa 1 mặt hàng đã lưu trên phiếu tháng (có đối chiếu tên cũ). */
-function dvSuaMatHang(maNamHoc, thangSuDung, viTriDong, duLieuMoi, tenCu) {
+function dvBaoXungDot_() {
+  return { success: false, message: "Dữ liệu trên phiếu đã thay đổi. Vui lòng đóng cửa sổ này, chọn lại tháng để tải lại rồi thử lại!" };
+}
+
+/** Sửa 1 mặt hàng đã lưu trên phiếu tháng (có đối chiếu nội dung cũ). */
+function dvSuaMatHang(maNamHoc, thangSuDung, viTriDong, duLieuMoi, tenCu, dauVetCu) {
   return cshsWithWriteLock_(function() { try {
     requireMonth_(maNamHoc, thangSuDung);
     if (!duLieuMoi || !duLieuMoi.tenMatHang || duLieuMoi.tenMatHang.toString().trim() === "") {
       return { success: false, message: "Tên mặt hàng không được để trống!" };
     }
-    var soLuong = Number(duLieuMoi.soLuong) || 0;
-    var donGia = Number(duLieuMoi.donGia) || 0;
-    if (soLuong <= 0) return { success: false, message: "Số lượng phải lớn hơn 0!" };
-    if (donGia < 0) return { success: false, message: "Đơn giá không được âm!" };
+    var soLuong = Number(duLieuMoi.soLuong);
+    var donGia = Number(duLieuMoi.donGia);
+    if (!isFinite(soLuong) || soLuong <= 0) return { success: false, message: "Số lượng phải lớn hơn 0!" };
+    if (!isFinite(donGia) || donGia < 0) return { success: false, message: "Đơn giá không được âm!" };
 
     var tim = dvTimDongMatHang_(maNamHoc, thangSuDung, viTriDong);
     if (tim.loi) return { success: false, message: tim.loi };
 
     var sheet = tim.sheet, ct = tim.ct, hangCanSua = tim.hang;
-    if (tenCu !== undefined && tenCu !== null) {
-      var tenHienTai = sheet.getRange(hangCanSua, ct.colTenMH).getValue().toString().trim();
-      if (tenHienTai !== tenCu.toString().trim()) {
-        return {
-          success: false,
-          message: "Dữ liệu trên phiếu đã thay đổi. Vui lòng đóng cửa sổ này, chọn lại tháng để tải lại rồi sửa lại!"
-        };
-      }
-    }
+    if (!dauVetCu || dauVetCu !== tim.item.dauVet) return dvBaoXungDot_();
+    if (tenCu !== undefined && tenCu !== null && tim.item.tenMatHang.toString().trim() !== tenCu.toString().trim()) return dvBaoXungDot_();
 
-    sheet.getRange(hangCanSua, ct.colTenMH).setValue(duLieuMoi.tenMatHang.toString().trim());
-    sheet.getRange(hangCanSua, ct.colDVT).setValue((duLieuMoi.dvt || "").toString().trim());
-    sheet.getRange(hangCanSua, ct.colSL).setValue(soLuong);
-    sheet.getRange(hangCanSua, ct.colDonGia).setValue(donGia);
-    sheet.getRange(hangCanSua, ct.colThanhTien).setValue(soLuong * donGia);
-    sheet.getRange(hangCanSua, ct.colGhiChu).setValue((duLieuMoi.ghiChu || "").toString().trim());
+    sheet.getRange(hangCanSua, ct.colTenMH, 1, 6).setValues([[
+      duLieuMoi.tenMatHang.toString().trim(), (duLieuMoi.dvt || "").toString().trim(),
+      soLuong, donGia, soLuong * donGia, (duLieuMoi.ghiChu || "").toString().trim()
+    ]]);
 
     dvCapNhatSttVaTong_(sheet, ct);
     SpreadsheetApp.flush();
-    var nganSach = dvLayNganSach_(maNamHoc, tim.nam, tim.thang);
+    var nganSach = dvLayNganSach_(maNamHoc, tim.nam, tim.thang, tim.ss);
 
     return { success: true, message: "Đã cập nhật mặt hàng!", nganSach: nganSach };
   } catch (err) {
@@ -562,14 +577,10 @@ function dvThongKe(maNamHoc) {
       var tong = 0, soMatHang = 0;
 
       try {
-        var ct = dvLayCauTrucBang_(sh);
-        tong = Number(sh.getRange(ct.hangTong, ct.colThanhTien).getValue()) || 0;
-        var soHang = ct.hangTong - ct.hangHeader - 1;
-        if (soHang > 0) {
-          sh.getRange(ct.hangHeader + 1, ct.colTenMH, soHang, 1).getValues().forEach(function(r) {
-            if (r[0] && r[0].toString().trim() !== "") soMatHang++;
-          });
-        }
+        var values = dvDocSheet_(sh);
+        var ct = dvLayCauTrucBang_(sh, values);
+        tong = Number(dvGiaTriTuMang_(values, ct.hangTong, ct.colThanhTien)) || 0;
+        soMatHang = dvDocDanhSach_(values, ct).length;
       } catch (e) {}
 
       map[nam * 12 + thang] = { thang: thang, nam: nam, tong: tong, soMatHang: soMatHang, coPhieu: true };
