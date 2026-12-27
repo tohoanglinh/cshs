@@ -188,3 +188,39 @@ assert.notEqual(ctx.KPI_MAU_XUAT['Nhân viên'].fileId,qaCfg.fileId);
 mode='unknown';
 assert.throws(()=>ctx.kpiCauHinhMauXuat_('Nhân viên','2627'),/Nguồn mẫu KPI không hợp lệ/);
 console.log('KPI export project isolation and fail-closed QA template routing passed');
+
+// Lunch conflicts are advisory: distinct names, same day and normalized class.
+// The warning uses escaped names and disappears when the conflict is corrected.
+// The monthly table counts unique days and sorts by count, then full Vietnamese name.
+vm.runInContext(fs.readFileSync('trong_trua_JS.html','utf8').split('<script>')[1].split('</script>')[0],ctx);
+const ttEls = {
+  ttTkThang:{value:'2026-10'}, ttTkTomTat:{innerHTML:''}, ttTkBang:{innerHTML:''},
+  ttTkCanhBao:{hidden:true, innerHTML:'', replaceChildren(){this.innerHTML='';}}
+};
+ctx.document = {getElementById:id=>ttEls[id]};
+const ttDay = (ngay, people) => ({ngay:'2026-10-'+ngay,
+  danhSach:people.map(([hoTen,lop])=>({hoTen,lop,boPhan:'QA'}))});
+ctx.ttTkDuLieu = [
+  ttDay('01',[['QA Beta','1A'],['QA Zeta','1 a'],['QA An','2A'],['  QA AN  ','2a']]),
+  ttDay('02',[['QA Zeta','3A'],['QA Beta','4A'],['QA An','5A']]),
+  ttDay('05',[['QA Zeta','3A'],['QA C','4A']])
+];
+const conflicts = ctx.ttPhatHienTrungLop_(ctx.ttDanhSachPhangThang_(ctx.ttTkDuLieu));
+assert.equal(conflicts.length,1);
+assert.equal(conflicts[0].ngay,'2026-10-01');
+assert.equal(conflicts[0].lop,'1A');
+assert.equal(conflicts[0].nguoi.size,2);
+ctx.ttRenderThongKe_();
+assert.equal(ttEls.ttTkCanhBao.hidden,false);
+assert.match(ttEls.ttTkCanhBao.innerHTML,/Warning.*1 trường hợp/);
+assert.match(ttEls.ttTkCanhBao.innerHTML,/QA Beta, QA Zeta/);
+assert.deepEqual(Array.from(ttEls.ttTkBang.innerHTML.matchAll(/<td class="tt-tk-c2">([^<]+)<\/td>/g),m=>m[1]).slice(0,-1),
+  ['QA Zeta','QA An','QA Beta','QA C']);
+assert.deepEqual(Array.from(ttEls.ttTkBang.innerHTML.matchAll(/<td class="tt-tk-tong">(\d+)<\/td>/g),m=>m[1]),['3','2','2','1']);
+assert.equal((ttEls.ttTkBang.innerHTML.match(/tt-lop-trung/g)||[]).length,2);
+ctx.ttTkDuLieu[0].danhSach[1].lop = '7A';
+ctx.ttRenderThongKe_();
+assert.equal(ttEls.ttTkCanhBao.hidden,true);
+assert.equal(ttEls.ttTkCanhBao.innerHTML,'');
+assert.doesNotMatch(ttEls.ttTkBang.innerHTML,/tt-lop-trung/);
+console.log('Lunch advisory conflict detection, highlighting and monthly order passed');
