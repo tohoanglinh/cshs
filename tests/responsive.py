@@ -19,11 +19,12 @@ html = re.sub(r'<\? var years.*?</select>',
               'data-date="2026-10-01">2026 – 2027</option></select>', html, flags=re.S)
 html = html.replace('<head>', '''<head><script>
 const requests = {};
+const requestCounts = {};
 function runner(ok, fail) {
   return new Proxy({}, {get:(_,key) => {
     if (key === 'withSuccessHandler') return cb => runner(cb,fail);
     if (key === 'withFailureHandler') return cb => runner(ok,cb);
-    return (...args) => { requests[key] = {ok,fail,args}; };
+    return (...args) => { requestCounts[key] = (requestCounts[key] || 0) + 1; requests[key] = {ok,fail,args}; };
   }});
 }
 const run = runner();
@@ -165,6 +166,15 @@ with sync_playwright() as pw:
                 day = page.input_value('#ttTuNgay')
                 source = [{'ngay': day, 'hoTen': 'QA Alpha', 'boPhan': 'CSHS', 'lop': '1A'}]
                 page.evaluate('data => requests.ttLayTheoKhoangNgay.ok(data)', source)
+                page.fill('#ttDenNgay', '2026-10-02')
+                page.evaluate('data => requests.ttLayTheoKhoangNgay.ok(data)', source)
+                page.fill('#ttDenNgay', day)
+                page.evaluate('data => requests.ttLayTheoKhoangNgay.ok(data)', source)
+                page.fill('#ttThang', '2026-11')
+                page.evaluate('requests.ttLayTheoKhoangNgay.ok([])')
+                page.fill('#ttThang', '2026-10')
+                page.evaluate('data => requests.ttLayTheoKhoangNgay.ok(data)', source)
+                assert page.evaluate('requestCounts.ttLayTheoThang || 0') == 0
                 assert not page.is_visible('#ttCanhBaoKhoang')
                 page.fill('#ttHoTen', 'QA Beta')
                 page.fill('#ttLop', ' 1a ')
@@ -188,14 +198,74 @@ with sync_playwright() as pw:
                 assert not warning.is_visible()
                 assert page.locator('#ttDanhSachNgay .tt-lop-trung').count() == 0
 
-                # A saved conflict elsewhere in the month still appears in Nhập,
-                # even if outside the currently selected range.
+                # Entry only reads the selected range; lookup is loaded on demand.
+                assert page.evaluate('requestCounts.ttLayTheoThang || 0') == 0
+                assert page.locator('#tt-tab-nhap #ttDanhSachThang').count() == 0
+                assert not page.is_visible('#ttBtnXuatExcel')
                 month_data = calls['ttThongKeMau']['duLieu']
-                page.evaluate('data => requests.ttLayTheoThang.ok(data)', month_data)
+                month_list = month_data + [
+                    {'ngay': f'2026-10-{d:02}', 'ngayHienThi': f'{d:02}/10/2026',
+                     'danhSach': [{'hoTen': 'QA Extra', 'boPhan': 'QA', 'lop': '4A'}]}
+                    for d in (6, 7, 8)
+                ]
+                lookup = page.locator('.tt-nav-item').nth(1)
+                entry = page.locator('.tt-nav-item').nth(0)
+                lookup.press('Enter')
+                assert page.input_value('#ttTcThang') == '2026-10'
+                assert page.evaluate('requestCounts.ttLayTheoThang') == 1
+                assert page.get_attribute('#ttDanhSachThang', 'aria-busy') == 'true'
+                entry.press('Enter')
+                lookup.press('Enter')
+                assert page.evaluate('requestCounts.ttLayTheoThang') == 1
+                page.evaluate('data => requests.ttLayTheoThang.ok(data)', month_list)
                 assert page.is_visible('#ttCanhBaoThang')
                 assert '1 trường hợp' in page.inner_text('#ttCanhBaoThang')
                 assert 'QA Zeta' in page.inner_text('#ttCanhBaoThang')
-                assert not page.is_visible('#ttBtnXuatExcel')
+                page.locator('.tt-month-pagination .tt-page-btn').nth(1).click()
+                assert 'Trang 2/2' in page.inner_text('.tt-month-pagination')
+                assert page.evaluate('requestCounts.ttLayTheoThang') == 1
+                entry.press('Enter')
+                lookup.press('Enter')
+                assert 'Trang 2/2' in page.inner_text('.tt-month-pagination')
+                page.locator('.tt-month-pagination .tt-page-btn').nth(0).click()
+                page.fill('#ttTcThang', '2026-11')
+                page.evaluate('window.ttOldLookup = requests.ttLayTheoThang')
+                page.fill('#ttTcThang', '2026-12')
+                assert page.evaluate('requestCounts.ttLayTheoThang') == 3
+                assert page.input_value('#ttThang') == '2026-10'
+                page.evaluate('data => ttOldLookup.ok(data)', month_data)
+                assert page.get_attribute('#ttDanhSachThang', 'aria-busy') == 'true'
+                page.evaluate("requests.ttLayTheoThang.fail('offline')")
+                assert 'Không thể tải danh sách' in page.inner_text('#ttDanhSachThang')
+                page.click('#ttBtnTaiLaiThang')
+                assert page.evaluate('requestCounts.ttLayTheoThang') == 4
+                page.evaluate('requests.ttLayTheoThang.ok([])')
+                assert 'Chưa có ai' in page.inner_text('#ttDanhSachThang')
+                entry.press('Enter')
+                lookup.press('Enter')
+                assert page.evaluate('requestCounts.ttLayTheoThang') == 4
+                page.fill('#ttTcThang', '2026-10')
+                assert page.evaluate('requestCounts.ttLayTheoThang') == 4
+                assert page.is_visible('#ttCanhBaoThang')
+                # Canceling a different day preserves the input draft and tab.
+                page.locator('#ttDanhSachThang [data-ngay="2026-10-02"]').click()
+                page.wait_for_function("document.querySelector('#ttTuNgay').value === '2026-10-01'")
+                assert lookup.get_attribute('aria-pressed') == 'true'
+                range_count = page.evaluate('requestCounts.ttLayTheoKhoangNgay')
+                page.locator('#ttDanhSachThang [data-ngay="2026-10-01"]').click()
+                assert entry.get_attribute('aria-pressed') == 'true'
+                assert page.evaluate('requestCounts.ttLayTheoKhoangNgay') == range_count
+                assert '2A' in page.inner_text('#ttDanhSachNgay')
+                page.click('#ttBtnLuu')
+                page.evaluate("requests.ttLuuTheoKhoangNgay.ok({success:true})")
+                assert page.evaluate('requestCounts.ttLayTheoThang') == 4
+                lookup.press('Enter')
+                assert page.evaluate('requestCounts.ttLayTheoThang') == 5
+                page.evaluate('data => requests.ttLayTheoThang.ok(data)', month_list)
+                page.click('#ttBtnTaiLaiThang')
+                assert page.evaluate('requestCounts.ttLayTheoThang') == 6
+                page.evaluate('data => requests.ttLayTheoThang.ok(data)', month_list)
+                check()
                 page.locator('.tt-nav-item').nth(2).press('Enter')
                 assert page.is_visible('#ttBtnXuatExcel')
                 assert page.is_disabled('#ttBtnXuatExcel')

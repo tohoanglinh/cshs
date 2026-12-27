@@ -19,6 +19,11 @@ Xuất Excel Trông trưa cũng tôn trọng chế độ QA này: chỉ sao ché
 `PCN_lop1`, `PCN_1co2lop` nếu có trong workbook QA, dùng tên ký giả, không
 mở file PCN thật. Nút **Xuất Excel** nằm cạnh tháng ở tab **Thống kê**;
 cả bảng và file xuất dùng chung hàm tổng hợp từ các bản ghi đã lưu.
+Tab **Nhập** chỉ tải danh sách theo khoảng ngày đang chọn. Danh sách tháng
+nằm ở **Tra cứu**, tải khi mở tab/chọn tháng chưa có cache và được dùng lại
+trong phiên năm học. Bấm **Tải lại** để cập nhật thay đổi từ người dùng khác;
+sau khi lưu lịch hoặc sửa ngày nghỉ, cache tự mất hiệu lực và chỉ đọc lại
+khi cần Tra cứu. Chọn một ngày trong danh sách để mở lịch ở Nhập.
 File XLSX được tạo trong một workbook tạm riêng, tải nội dung trước khi thu
 dọn; không tạo/xóa tab tạm trong workbook năm học.
 
