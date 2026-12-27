@@ -2,7 +2,7 @@
    MODULE TRÔNG TRƯA (Prefix: tt)
    --------------------------------------------------------------------------
    - Dữ liệu chấm công lưu tại tab "TrongTrua" (tự tạo nếu chưa có).
-   - Danh sách nhân sự đọc từ tab "DSGV".
+   - Họ tên và bộ phận đọc từ tab "DsTrongTrua"; danh sách lớp từ "DSGV".
    - Ngày nghỉ lưu tại tab "NgayNghiTrongTrua" (tự tạo nếu chưa có).
    ========================================================================== */
 
@@ -147,30 +147,34 @@ function ttXoaNgayNghi(ngayStr, maNamHoc) {
   } });
 }
 
-/** Lấy danh sách nhân sự và bộ phận từ DSGV, cùng danh sách lớp từ DSGV. */
+/** Lấy danh sách trông trưa từ DsTrongTrua; giữ nguồn danh sách lớp từ DSGV. */
 function ttLayDSGV(maNamHoc) {
+  var dsLop = [];
   try {
     var ss = moFileNamHoc(maNamHoc);
-    var sheetGV = ss.getSheetByName("DSGV");
-    var dsgv = [];
-
-    if (sheetGV && sheetGV.getLastRow() >= 2) {
-      var lastCol = sheetGV.getLastColumn();
-      var allValues = sheetGV.getRange(1, 1, sheetGV.getLastRow(), lastCol).getDisplayValues();
-      var headers = allValues[0];
-      var colHoTen = timCotHoTen(headers);
-      var colBoPhan = timCotBoPhan(headers);
-      var data = allValues.slice(1);
-      for (var i = 0; i < data.length; i++) {
-        var hoTen = data[i][colHoTen];
-        if (!hoTen) continue;
-        dsgv.push({ hoTen: hoTen, boPhan: colBoPhan >= 0 ? (data[i][colBoPhan] || "") : "" });
-      }
+    dsLop = layDanhSachLop(maNamHoc);
+    var sheetGV = ss.getSheetByName("DsTrongTrua");
+    if (!sheetGV || sheetGV.getLastRow() < 1 || sheetGV.getLastColumn() < 1) {
+      return { dsgv: [], dsLop: dsLop, loi: "Không tìm thấy danh sách DsTrongTrua trong năm học này." };
     }
 
-    return { dsgv: dsgv, dsLop: layDanhSachLop(maNamHoc) };
+    var allValues = sheetGV.getRange(1, 1, sheetGV.getLastRow(), sheetGV.getLastColumn()).getDisplayValues();
+    var headers = allValues[0].map(function(h) {
+      return boDauTiengVietGS(h).trim().replace(/\s+/g, " ");
+    });
+    var colHoTen = headers.findIndex(function(h) { return h === "ho va ten" || h === "ho ten"; });
+    var colBoPhan = headers.indexOf("bo phan");
+    if (colHoTen < 0 || colBoPhan < 0) {
+      return { dsgv: [], dsLop: dsLop, loi: "Tab DsTrongTrua cần có cột Họ và tên và Bộ phận." };
+    }
+    var dsgv = [];
+    allValues.slice(1).forEach(function(row) {
+      var hoTen = String(row[colHoTen] || "").trim().replace(/\s+/g, " ");
+      if (hoTen) dsgv.push({ hoTen: hoTen, boPhan: String(row[colBoPhan] || "").trim() });
+    });
+    return { dsgv: dsgv, dsLop: dsLop };
   } catch (err) {
-    return { dsgv: [], dsLop: [], loi: err.toString() };
+    return { dsgv: [], dsLop: dsLop, loi: "Không thể tải danh sách DsTrongTrua." };
   }
 }
 

@@ -15,6 +15,15 @@
       "QA"
     ]
   ],
+  "DsTrongTrua": [
+    ["Họ và tên", "Bộ phận"],
+    ["QA Alpha", "CSHS"],
+    ["QA Lunch Only", "GVBM"],
+    ["QA Trùng", "CSHS"],
+    ["QA Trùng", "Y tế"],
+    ["QA Chưa có bộ phận", ""],
+    ["", "QA bỏ qua"]
+  ],
   "TrucCong": [
     [
       "Thứ",

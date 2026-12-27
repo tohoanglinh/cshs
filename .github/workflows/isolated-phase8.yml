@@ -31,9 +31,8 @@ jobs:
         env:
           GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
           CLASP_CREDENTIALS: ${{ secrets.CLASP_CREDENTIALS }}
-          # Last successfully deployed QA source (run 51960079300).
-          # The intervening personnel commit did not trigger this path-filtered workflow.
-          HEAD_BASELINE: c4c0e2a4461c791f840e7ad1cd0791117b9e47fe
+          # Last successfully deployed QA source (run 51961069570).
+          HEAD_BASELINE: 466afe0dba824d1a52fcb1a4659594e4a6a1d569
           QA_TARGET_SHA256: cde0c3b12a6e7ef8bbce03811ee6a817d1c713e7eb326c35ddba850b81a7c224
         run: |
           set -euo pipefail

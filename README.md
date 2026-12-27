@@ -63,12 +63,17 @@ nguyên header + dữ liệu qua). Đây là nguồn dữ liệu dùng chung cho
 Trực cổng, Báo cáo và Trông trưa. Lưu ý bắt buộc:
 - Phải có **1 cột tên đúng là "Lớp"** (hoặc "lop") — dùng để hệ thống tự suy
   ra danh sách lớp cho tab Báo cáo, Trực cổng & Trông trưa.
-- Nên có **1 cột tên chứa "Bộ phận"** (VD: GVCN, HC, NK, TPT...) — dùng để
-  module Trông trưa tự động điền Bộ phận khi chọn Họ và tên. Nếu không có
-  cột này, người dùng vẫn nhập tay Bộ phận bình thường, không bắt buộc.
 - Cột nào tên chứa "xe" hoặc "đi xe" sẽ tự hiển thị dạng chọn (có đi xe / không).
 - Cột nào tên chứa "điện thoại"/"sđt"/"phone" sẽ tự thêm số 0 phía trước nếu thiếu.
 - Ngoài ra muốn thêm bớt cột gì cũng được, form nhập sẽ tự sinh theo đúng tiêu đề cột.
+
+### Tab `DsTrongTrua` (danh sách người trông trưa)
+Dòng 1 gồm hai tiêu đề **Họ và tên** và **Bộ phận**; mỗi dòng tiếp theo là
+một người. Module Trông trưa dùng danh sách này để gợi ý họ tên và tự điền
+đúng bộ phận từ cùng dòng, không dùng bộ phận trong `DSGV`. Danh sách lớp
+vẫn lấy từ `DSGV`. Nếu không tìm thấy tên, thiếu bộ phận hoặc có tên trùng
+với nhiều bộ phận khác nhau, ô Bộ phận để trống để người dùng nhập tay.
+Không tự tạo hoặc sửa tab danh sách khi đọc dữ liệu.
 
 ### Tab `TrongTrua` (bảng chấm công trông trưa/trông ngủ)
 Không bắt buộc tạo tay — script sẽ **tự tạo tab này** (kèm 5 cột tiêu đề:
