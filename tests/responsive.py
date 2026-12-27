@@ -127,6 +127,11 @@ with sync_playwright() as pw:
                 # without requiring a physical key-release event.
                 page.fill('#inputSearch', 'no matching QA employee')
                 assert 'Chưa có dữ liệu.' in page.inner_text('#tbNhanSuBody')
+                # Reload after save/open must preserve the active filter, not show all rows.
+                page.evaluate('nsTaiDanhSach()')
+                page.evaluate('data => requests.nsLayDanhSach.ok(data)', calls['nsLayDanhSach'])
+                assert page.input_value('#inputSearch') == 'no matching QA employee'
+                assert 'Chưa có dữ liệu.' in page.inner_text('#tbNhanSuBody')
                 page.fill('#inputSearch', 'QA Alpha')
                 assert 'QA Alpha' in page.inner_text('#tbNhanSuBody')
                 page.fill('#inputSearch', '')
