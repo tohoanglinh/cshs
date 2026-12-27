@@ -1,5 +1,11 @@
 <?!= include('bao_cao_CSS'); ?>
 
+<div class="bottom-nav">
+  <button type="button" class="nav-item active" onclick="bcChuyenTab('nhap')">Nhập</button>
+  <button type="button" class="nav-item" onclick="bcChuyenTab('tracuu')">Tra cứu</button>
+  <button type="button" class="nav-item" onclick="bcChuyenTab('thongke')">Thống kê</button>
+</div>
+
 <div class="container">
   <!-- TAB 1: NHẬP -->
   <div id="tab-nhap" class="tab-content active">
@@ -77,12 +83,6 @@
     <div class="section-title">🌟 Top 5 lớp nhắc nhở ít nhất</div>
     <div class="stat-box" id="boxTopLopItNhat">Chọn khoảng thời gian để xem thống kê.</div>
   </div>
-</div>
-
-<div class="bottom-nav">
-  <button type="button" class="nav-item active" onclick="bcChuyenTab('nhap')">Nhập</button>
-  <button type="button" class="nav-item" onclick="bcChuyenTab('tracuu')">Tra cứu</button>
-  <button type="button" class="nav-item" onclick="bcChuyenTab('thongke')">Thống kê</button>
 </div>
 
 <?!= include('bao_cao_JS'); ?>

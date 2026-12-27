@@ -1,5 +1,11 @@
 <?!= include('dnvt_CSS'); ?>
 
+<div class="dv-bottom-nav">
+  <button type="button" class="dv-nav-item active" onclick="dvChuyenTab('nhap')">Nhập</button>
+  <button type="button" class="dv-nav-item" onclick="dvChuyenTab('tracuu')">Tra cứu</button>
+  <button type="button" class="dv-nav-item" onclick="dvChuyenTab('thongke')">Thống kê</button>
+</div>
+
 <div class="dv-container">
   <!-- TAB 1: NHẬP -->
   <div id="dv-tab-nhap" class="dv-tab-content active">
@@ -100,13 +106,6 @@
       <div class="dv-empty">Đang tải thống kê...</div>
     </div>
   </div>
-</div>
-
-<!-- Navigation Bar -->
-<div class="dv-bottom-nav">
-  <button type="button" class="dv-nav-item active" onclick="dvChuyenTab('nhap')">Nhập</button>
-  <button type="button" class="dv-nav-item" onclick="dvChuyenTab('tracuu')">Tra cứu</button>
-  <button type="button" class="dv-nav-item" onclick="dvChuyenTab('thongke')">Thống kê</button>
 </div>
 
 <?!= include('dnvt_JS'); ?>

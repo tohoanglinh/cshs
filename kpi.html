@@ -2,13 +2,14 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/expr-eval/2.0.2/bundle.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 
+<div class="kpi-tabs">
+  <button class="kpi-tab kpi-tab-on" id="kpiTabBtnNhap" onclick="kpiChonTab('nhap')">Nhập</button>
+  <button class="kpi-tab" id="kpiTabBtnXuat" onclick="kpiChonTab('xuat')">Xuất</button>
+  <button class="kpi-tab" id="kpiTabBtnTk" onclick="kpiChonTab('tk')">Thống kê</button>
+</div>
+
 <div class="kpi-wrap">
   <h2>Đánh giá KPI nhân viên</h2>
-  <div class="kpi-tabs">
-    <button class="kpi-tab kpi-tab-on" id="kpiTabBtnNhap" onclick="kpiChonTab('nhap')">Nhập</button>
-    <button class="kpi-tab" id="kpiTabBtnXuat" onclick="kpiChonTab('xuat')">Xuất</button>
-    <button class="kpi-tab" id="kpiTabBtnTk" onclick="kpiChonTab('tk')">Thống kê</button>
-  </div>
 
   <div id="kpiTabNhap">
     <div class="kpi-card">
