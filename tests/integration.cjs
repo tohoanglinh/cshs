@@ -65,6 +65,19 @@ const person = calls.nsLayDanhSach.data[0].values[0];
 assert.equal(person,'QA Alpha');
 assert.equal(calls.tcLayDuLieu.lichTruc[0].c1_p1,person);
 assert.equal(calls.ttLayDSGV.dsgv[0].hoTen,person);
+assert.deepEqual(Array.from(calls.ttLayDSGV.dsLop),Array.from(calls.layDanhSachLop));
+if (!process.argv.includes('--readback')) {
+  assert.equal(calls.ttLayDSGV.dsgv[0].boPhan,'CSHS','Use DsTrongTrua, not DSGV (QA)');
+  assert.ok(calls.ttLayDSGV.dsgv.some(gv => gv.hoTen === 'QA Lunch Only' && gv.boPhan === 'GVBM'));
+  assert.ok(calls.ttLayDSGV.dsgv.every(gv => gv.hoTen));
+  const original = book.getSheetByName;
+  book.getSheetByName = name => name === 'DsTrongTrua' ? undefined : original(name);
+  const missing = app.ttLayDSGV(y);
+  assert.match(missing.loi,/DsTrongTrua/);
+  assert.equal(missing.dsgv.length,0,'Never fall back to the wrong roster');
+  assert.deepEqual(Array.from(missing.dsLop),Array.from(calls.layDanhSachLop));
+  book.getSheetByName = original;
+}
 assert.equal(calls.ttLayTheoKhoangNgay[0].hoTen,person);
 assert.equal(calls.dvLayTheoThang.danhSach[0].tenMatHang,'QA Paper');
 assert.equal(calls.dvLayTheoThang.nganSach.conLai,98000);
