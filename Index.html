@@ -8,8 +8,9 @@
 </head>
 <body>
   <aside class="app-sidebar" aria-label="Các phân hệ CSHS">
-    <button type="button" class="sidebar-brand" onclick="veTrangChu()" aria-label="CSHS – về trang chủ">
-      <strong>CSHS</strong><span>Chăm sóc học sinh</span>
+    <button type="button" class="sidebar-brand" onclick="veTrangChu()" aria-label="CSHS Ngôi Sao Hà Nội – về trang chủ">
+      <span class="school-emblem" role="img" aria-label="Logo Ngôi Sao Hà Nội"></span>
+      <strong>CSHS</strong><span class="sidebar-school">Ngôi Sao Hà Nội</span>
     </button>
     <nav id="sidebarModules" aria-label="Chức năng"></nav>
   </aside>
@@ -26,8 +27,11 @@
   <!-- MÀN HÌNH 1: TRANG CHỦ -->
   <div id="mainPage" class="screen-page active-page">
     <header class="main-header">
-      <div><span class="eyebrow">Chăm sóc học sinh</span>
-        <h1>Hệ thống quản lý CSHS</h1>
+      <div class="main-title">
+        <span class="school-emblem mobile-emblem" role="img" aria-label="Logo Ngôi Sao Hà Nội"></span>
+        <div><span class="eyebrow">Chăm sóc học sinh</span>
+          <h1>Hệ thống quản lý CSHS</h1>
+        </div>
       </div>
       <div class="year">
         <label for="globalSelectNamHoc">Năm học</label>
@@ -117,6 +121,7 @@
     <?!= include('kpi'); ?>
   </div>
 
+  <?!= include('School_Logo'); ?>
   <?!= include('Index_CSS'); ?>
   <?!= include('Index_JS'); ?>
   <?!= include('UX_JS'); ?>

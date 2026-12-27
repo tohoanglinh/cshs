@@ -1,4 +1,5 @@
 """Run from repo root with Python Playwright and Chromium installed."""
+import base64
 import json
 import os
 import subprocess
@@ -13,6 +14,9 @@ def render(name):
                   lambda m: render(m[1]), Path(name + '.html').read_text())
 
 
+logo_png = base64.b64decode(re.search(r'data:image/png;base64,([A-Za-z0-9+/=]+)',
+                              Path('School_Logo.html').read_text())[1], validate=True)
+assert logo_png.startswith(b'\x89PNG\r\n\x1a\n') and len(logo_png) <= 16 * 1024
 html = re.sub(r'<script src=.*?</script>', '', render('Index'))
 html = re.sub(r'<\? var years.*?</select>',
               '<option value="2627" data-start="2026-09-01" data-end="2027-08-31" '
@@ -62,10 +66,13 @@ with sync_playwright() as pw:
         assert cards.count() == 6
         sidebar = page.locator('.app-sidebar')
         assert sidebar.is_visible() == (width >= 1100)
+        emblem = sidebar.locator('.school-emblem') if width >= 1100 else page.locator('.mobile-emblem')
+        assert emblem.is_visible()
+        assert emblem.evaluate("el => getComputedStyle(el).backgroundImage.startsWith('url(\"data:image/png;base64,')")
         assert sidebar.locator('.sidebar-link').count() == 6
         assert sidebar.locator('.sidebar-link .card-title').all_text_contents() == [
             'Báo cáo CSHS', 'Nhân sự', 'Trực cổng', 'Đề nghị vật tư', 'Trông trưa', 'Đánh giá KPI']
-        assert page.evaluate("getComputedStyle(document.body).color") == 'rgb(21, 35, 59)'
+        assert page.evaluate("getComputedStyle(document.body).color") == 'rgb(25, 46, 37)'
         assert page.evaluate("""[...document.querySelectorAll('input,textarea,select')]
             .every(el => el.type === 'hidden' || el.labels.length || el.ariaLabel)""")
         for i in range(6):
@@ -407,6 +414,8 @@ with sync_playwright() as pw:
                     assert tab.evaluate("el=>getComputedStyle(el.parentElement).position") == 'fixed'
                 tab.press('Enter')
                 assert tab.get_attribute('aria-pressed') == 'true'
+                assert tab.evaluate("el => getComputedStyle(el).backgroundColor") == 'rgb(8, 104, 61)'
+                assert tab.evaluate("el => getComputedStyle(el).color") == 'rgb(255, 255, 255)'
                 check()
             page.click('.back-home')
             assert card.is_visible()
