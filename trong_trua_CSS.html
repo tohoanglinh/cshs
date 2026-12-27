@@ -125,6 +125,11 @@
 
   /* Danh sách trông trưa cả THÁNG - gom theo từng ngày, chỉ ngày có người */
   .tt-month-day-card {
+    display: block;
+    width: 100%;
+    text-align: left;
+    font: inherit;
+    overflow-wrap: anywhere;
     background: #fff;
     border: 1px solid #eee;
     border-radius: 10px;
@@ -135,10 +140,30 @@
   }
   .tt-month-day-card:hover { border-color: #ffcc80; background: #fffaf3; }
   .tt-month-day-card.active { border-color: #ff9800; background: #fff3e0; }
+  .tt-month-day-card:focus-visible { outline: 2px solid #e65100; outline-offset: 2px; }
+  .tt-lookup-hint { font-size: 13px; color: #666; margin: 0 0 12px; }
+  .tt-btn-refresh {
+    align-self: end;
+    min-height: 44px;
+    padding: 10px 16px;
+    border: 1px solid #ffcc80;
+    border-radius: 8px;
+    background: #fff3e0;
+    color: #b45309;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .tt-btn-refresh:disabled { background: #f5f5f5; color: #777; cursor: not-allowed; }
+  @media (max-width: 600px) {
+    .tt-btn-refresh { width: 100%; align-self: stretch; }
+  }
 
   .tt-month-day-header {
     display: flex;
     justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
     align-items: center;
     font-weight: 700;
     font-size: 14px;
@@ -155,6 +180,7 @@
     flex-shrink: 0;
   }
   .tt-month-day-names {
+    display: block;
     font-size: 13px;
     color: #555;
     line-height: 1.4;

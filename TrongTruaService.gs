@@ -201,11 +201,7 @@ function ttDocTheoThang_(ss, thangStr) {
 /** Lấy danh sách trông trưa của 1 tháng ("yyyy-MM"), gom nhóm theo từng ngày có người. */
 function ttLayTheoThang(thangStr, maNamHoc) {
   requireMonth_(maNamHoc, thangStr);
-  try {
-    return ttDocTheoThang_(moFileNamHoc(maNamHoc), thangStr);
-  } catch (err) {
-    return [];
-  }
+  return ttDocTheoThang_(moFileNamHoc(maNamHoc), thangStr);
 }
 
 /** Nguồn tổng hợp duy nhất cho tab Thống kê và file Excel.

@@ -2,6 +2,13 @@
   var ttDanhSachGV = [];
   var ttYeuCauDSGV = 0;
   var ttYeuCauThang = 0;
+  // Cache chỉ tồn tại trong phiên của năm học đang mở.
+  var ttTraCuuCache = new Map();
+  var ttTraCuuPhien = null;
+  var ttTraCuuNamHoc = '';
+  var ttTraCuuDaChonThang = false;
+  var ttTraCuuDangTai = null;
+  var ttTraCuuThangHienThi = '';
   var ttYeuCauThongKe = 0;
   var ttDanhSachLop = [];
   var ttDanhSachNgayHienTai = [];
@@ -92,8 +99,9 @@
       .ttLayDSGV(namHoc);
 
     ttDoiKhoangNgay_();
-    ttTaiDanhSachThang_();
     ttTaiNgayNghi_();
+    // Khi mở Nhập không tải tháng; nếu quay lại Tra cứu thì dùng cache.
+    if (document.getElementById('tt-tab-tracuu').classList.contains('active')) ttMoTraCuu_();
   }
 
   function ttChuyenTab(tabName) {
@@ -110,6 +118,7 @@
     } else if (tabName === 'tracuu') {
       document.getElementById('tt-tab-tracuu').classList.add('active');
       navs[1].classList.add('active');
+      ttMoTraCuu_();
     } else if (tabName === 'thongke') {
       document.getElementById('tt-tab-thongke').classList.add('active');
       navs[2].classList.add('active');
@@ -261,6 +270,7 @@
     var elThang = document.getElementById('ttThang');
     var thangCuaTuNgay = tuNgay.substring(0, 7);
     if (elThang && elThang.value !== thangCuaTuNgay) elThang.value = thangCuaTuNgay;
+    ttRenderNgayNghi_();
 
     ttCapNhatNhanKhoangNgay_(tuNgay, denNgay);
     ttCapNhatGhiChuKhoangNgay_(tuNgay, denNgay);
@@ -274,7 +284,6 @@
         ttTrangKhoangHienTai = 0;
         ttXoaTrangBoLocKhoang_();
         ttRenderDanhSachKhoang();
-        ttRenderDanhSachThang_();
       }, function() {
         ttDanhSachNgayHienTai = [];
         ttDanhSachNgayGoc = [];
@@ -283,7 +292,6 @@
         ttTrangKhoangHienTai = 0;
         ttXoaTrangBoLocKhoang_();
         ttRenderDanhSachKhoang();
-        ttRenderDanhSachThang_();
       })
       .ttLayTheoKhoangNgay(tuNgay, denNgay, maNamHocHienTai());
   }
@@ -292,13 +300,13 @@
     return JSON.stringify(ttDanhSachNgayHienTai) !== JSON.stringify(ttDanhSachNgayGoc);
   }
 
-  function ttDoiKhoangNgayCoXacNhan(onHuy) {
+  function ttDoiKhoangNgayCoXacNhan(onHuy, onTiepTuc) {
     var elTu = document.getElementById('ttTuNgay');
     var elDen = document.getElementById('ttDenNgay');
 
     if (!ttCoThayDoiChuaLuu()) {
       ttDoiKhoangNgay_();
-      ttTaiDanhSachThang_();
+      if (typeof onTiepTuc === 'function') onTiepTuc();
       return;
     }
 
@@ -320,7 +328,7 @@
     }).then(function(result) {
       if (result.isConfirmed) {
         ttDoiKhoangNgay_();
-        ttTaiDanhSachThang_();
+        if (typeof onTiepTuc === 'function') onTiepTuc();
       } else {
         elTu.value = ttTuNgayDangXem;
         elDen.value = ttDenNgayDangXem;
@@ -344,43 +352,128 @@
       elDen.value = thangVal + '-01';
       ttDoiKhoangNgayCoXacNhan(function() {
         document.getElementById('ttThang').value = thangCu;
-        ttTaiDanhSachThang_();
+        ttRenderNgayNghi_();
       });
     } else {
-      ttTaiDanhSachThang_();
+      ttRenderNgayNghi_();
     }
   }
 
-  function ttTaiDanhSachThang_() {
-    var thangVal = document.getElementById('ttThang').value;
-    ttHienCanhBaoTrungLop_('ttCanhBaoThang', []);
-    var yeuCau = ++ttYeuCauThang;
-    if (!thangVal) return;
+  function ttDongBoPhienTraCuu_() {
     var namHoc = maNamHocHienTai();
-    var phien = uxStates;
-    function conHieuLuc() {
-      return yeuCau === ttYeuCauThang && phien === uxStates && namHoc === maNamHocHienTai() &&
-        document.getElementById('ttThang').value === thangVal;
+    if (ttTraCuuPhien === uxStates && ttTraCuuNamHoc === namHoc) return;
+    ++ttYeuCauThang;
+    ttTraCuuPhien = uxStates;
+    ttTraCuuNamHoc = namHoc;
+    ttTraCuuCache.clear();
+    ttTraCuuDaChonThang = false;
+    ttTraCuuDangTai = null;
+    ttTraCuuThangHienThi = '';
+    ttDanhSachThangHienTai = [];
+    ttThangTrangHienTai = 0;
+    ttHienCanhBaoTrungLop_('ttCanhBaoThang', []);
+    document.getElementById('ttDanhSachThang').replaceChildren();
+    ttCapNhatTrangThaiTraCuu_(false);
+  }
+
+  function ttMoTraCuu_() {
+    ttDongBoPhienTraCuu_();
+    if (!ttTraCuuDaChonThang) {
+      // Lần đầu xem cùng tháng làm việc, sau đó hai tab độc lập.
+      document.getElementById('ttTcThang').value = document.getElementById('ttThang').value;
+      ttTraCuuDaChonThang = true;
+    }
+    ttTaiDanhSachThang_();
+  }
+
+  function ttCapNhatTrangThaiTraCuu_(dangTai) {
+    document.getElementById('ttBtnTaiLaiThang').disabled = dangTai;
+    document.getElementById('ttDanhSachThang').setAttribute('aria-busy', String(dangTai));
+  }
+
+  function ttXoaCacheTraCuu_() {
+    ttDongBoPhienTraCuu_();
+    ++ttYeuCauThang;
+    ttTraCuuCache.clear();
+    ttTraCuuDangTai = null;
+    ttTraCuuThangHienThi = '';
+    ttDanhSachThangHienTai = [];
+    ttThangTrangHienTai = 0;
+    ttHienCanhBaoTrungLop_('ttCanhBaoThang', []);
+    document.getElementById('ttDanhSachThang').replaceChildren();
+    ttCapNhatTrangThaiTraCuu_(false);
+    // Sau khi Lưu hoặc sửa ngày nghỉ, không gọi server khi đang ở Nhập.
+    // Nếu người dùng đã chuyển sang Tra cứu, chỉ cập nhật tab đang hiển thị.
+    if (document.getElementById('tt-tab-tracuu').classList.contains('active') && uxPage === 'trongTruaPage') {
+      ttMoTraCuu_();
+    }
+  }
+
+  function ttTaiDanhSachThang_(buocTaiLai) {
+    // Chặn toàn bộ lượt đọc tháng phát sinh ngoài Tra cứu.
+    if (!document.getElementById('tt-tab-tracuu').classList.contains('active')) return;
+    ttDongBoPhienTraCuu_();
+    var thangVal = document.getElementById('ttTcThang').value;
+    var box = document.getElementById('ttDanhSachThang');
+    if (!thangVal) {
+      ++ttYeuCauThang;
+      ttTraCuuDangTai = null;
+      ttTraCuuThangHienThi = '';
+      ttDanhSachThangHienTai = [];
+      ttHienCanhBaoTrungLop_('ttCanhBaoThang', []);
+      document.getElementById('ttThangHienThi').innerText = '';
+      box.innerHTML = '<div class="tt-empty">Vui lòng chọn tháng tra cứu.</div>';
+      ttCapNhatTrangThaiTraCuu_(false);
+      return;
     }
 
     document.getElementById('ttThangHienThi').innerText = formatMonthMY(thangVal);
-    ttRenderNgayNghi_();
-    document.getElementById('ttDanhSachThang').innerHTML = '<div class="tt-empty">Đang tải dữ liệu...</div>';
+    if (ttTraCuuDangTai === thangVal && !buocTaiLai) return;
+    var yeuCau = ++ttYeuCauThang;
+    ttTraCuuDangTai = null;
+    if (buocTaiLai) ttTraCuuCache.delete(thangVal);
+
+    if (ttTraCuuCache.has(thangVal)) {
+      if (ttTraCuuThangHienThi !== thangVal) ttThangTrangHienTai = 0;
+      ttTraCuuThangHienThi = thangVal;
+      ttDanhSachThangHienTai = ttTraCuuCache.get(thangVal);
+      ttCapNhatTrangThaiTraCuu_(false);
+      ttRenderDanhSachThang_();
+      return;
+    }
+
+    var namHoc = maNamHocHienTai();
+    var phien = uxStates;
+    ttTraCuuDangTai = thangVal;
+    ttTraCuuThangHienThi = '';
     ttDanhSachThangHienTai = [];
+    ttHienCanhBaoTrungLop_('ttCanhBaoThang', []);
+    ttCapNhatTrangThaiTraCuu_(true);
+    box.innerHTML = '<div class="tt-empty" role="status">Đang tải dữ liệu...</div>';
+    function conHieuLuc() {
+      return yeuCau === ttYeuCauThang && phien === uxStates && namHoc === maNamHocHienTai() &&
+        document.getElementById('ttTcThang').value === thangVal;
+    }
+    function baoLoi() {
+      if (!conHieuLuc()) return;
+      ttTraCuuDangTai = null;
+      ttCapNhatTrangThaiTraCuu_(false);
+      box.innerHTML = '<div class="tt-empty" role="alert">Không thể tải danh sách. Vui lòng bấm Tải lại.</div>';
+    }
 
     google.script.run
       .withSuccessHandler(function(res) {
         if (!conHieuLuc()) return;
-        ttDanhSachThangHienTai = res || [];
+        if (!Array.isArray(res)) return baoLoi();
+        ttTraCuuDangTai = null;
+        ttTraCuuCache.set(thangVal, res);
+        ttTraCuuThangHienThi = thangVal;
+        ttDanhSachThangHienTai = res;
         ttThangTrangHienTai = 0;
+        ttCapNhatTrangThaiTraCuu_(false);
         ttRenderDanhSachThang_();
       })
-      .withFailureHandler(function() {
-        if (!conHieuLuc()) return;
-        ttDanhSachThangHienTai = [];
-        ttThangTrangHienTai = 0;
-        ttRenderDanhSachThang_();
-      })
+      .withFailureHandler(baoLoi)
       .ttLayTheoThang(thangVal, namHoc);
   }
 
@@ -409,11 +502,12 @@
         return escapeHtml(p.hoTen) + (p.lop ? ' (' + escapeHtml(p.lop) + ')' : '');
       }).join(', ');
 
-      html += '<div class="tt-month-day-card' + (dangChon ? ' active' : '') + '" onclick="ttChonNgayTuThang(\'' + ngayObj.ngay + '\')">' +
-        '<div class="tt-month-day-header"><span>📌 Ngày ' + escapeHtml(ngayObj.ngayHienThi) + '</span>' +
-        '<span class="tt-month-day-count">' + ngayObj.danhSach.length + ' người</span></div>' +
-        '<div class="tt-month-day-names">' + tenNguoi + '</div>' +
-        '</div>';
+      html += '<button type="button" class="tt-month-day-card' + (dangChon ? ' active' : '') + '" data-ngay="' +
+        escapeHtml(ngayObj.ngay) + '" onclick="ttChonNgayTuThang(this.dataset.ngay)">' +
+        '<span class="tt-month-day-header"><span>📌 Ngày ' + escapeHtml(ngayObj.ngayHienThi) + '</span>' +
+        '<span class="tt-month-day-count">' + ngayObj.danhSach.length + ' người</span></span>' +
+        '<span class="tt-month-day-names">' + tenNguoi + '</span>' +
+        '</button>';
     });
 
     if (tongSoTrang > 1) {
@@ -433,11 +527,24 @@
   }
 
   function ttChonNgayTuThang(ngayStr) {
+    function moNhap() {
+      ttChuyenTab('nhap');
+      uxRender();
+      var addCard = document.querySelector('.tt-add-card');
+      if (addCard) addCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document.getElementById('ttHoTen').focus({ preventScroll: true });
+    }
+    // Quay lại đúng ngày đang nhập: giữ nguyên bản nháp và không đọc lại.
+    if (ttTuNgayDangXem === ngayStr && ttDenNgayDangXem === ngayStr &&
+        document.getElementById('ttTuNgay').value === ngayStr &&
+        document.getElementById('ttDenNgay').value === ngayStr) {
+      moNhap();
+      return;
+    }
     document.getElementById('ttTuNgay').value = ngayStr;
     document.getElementById('ttDenNgay').value = ngayStr;
-    ttDoiKhoangNgayCoXacNhan();
-    var addCard = document.querySelector('.tt-add-card');
-    if (addCard) addCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // Nếu hủy xác nhận, vẫn ở Tra cứu và giữ bản nháp ngày cũ.
+    ttDoiKhoangNgayCoXacNhan(null, moNhap);
   }
 
   function ttThemNguoi() {
@@ -690,7 +797,7 @@
         btn.disabled = false;
         btn.innerText = '💾 Lưu';
         ttDanhSachNgayGoc = JSON.parse(JSON.stringify(ttDanhSachNgayHienTai));
-        ttTaiDanhSachThang_();
+        ttXoaCacheTraCuu_();
         Swal.fire({ icon: 'success', title: 'Thành công!', text: msg.message || 'Đã lưu danh sách trông trưa!', confirmButtonColor: '#1b8754', confirmButtonText: 'Đồng ý' });
       }, function(err) {
         btn.disabled = false;
@@ -843,7 +950,7 @@
           ttDanhSachNgayHienTai = ttDanhSachNgayHienTai.filter(boNgayNghi);
           ttDanhSachNgayGoc = ttDanhSachNgayGoc.filter(boNgayNghi);
           ttRenderDanhSachKhoang();
-          ttTaiDanhSachThang_();
+          ttXoaCacheTraCuu_();
 
           document.getElementById('ttNghiLyDo').value = '';
           Swal.fire({ icon: 'success', title: 'Đã đặt ngày nghỉ', text: res.message || 'Đã lưu ngày nghỉ.', confirmButtonColor: '#1a73e8', confirmButtonText: 'Đồng ý' });
@@ -876,6 +983,7 @@
             return;
           }
           ttApDungDsNgayNghi_(res.dsNgayNghi);
+          ttXoaCacheTraCuu_();
         })
         .withFailureHandler(function(err) {
           Swal.fire({ icon: 'error', title: 'Lỗi!', text: err && err.message ? err.message : String(err), confirmButtonColor: '#d33' });

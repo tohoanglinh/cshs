@@ -81,20 +81,27 @@
       </div>
     </div>
 
-    <div class="tt-section-title">📅 Danh sách trông trưa tháng <span id="ttThangHienThi"></span></div>
-    <div id="ttCanhBaoThang" class="tt-conflict-warning" role="status" hidden></div>
-    <div id="ttDanhSachThang">
-      <div class="tt-empty">Đang tải dữ liệu...</div>
-    </div>
-
     <div class="tt-action-bar">
       <button type="button" class="tt-btn-save" id="ttBtnLuu" onclick="ttLuu()">💾 Lưu</button>
     </div>
   </div>
 
-  <!-- TAB 2: TRA CỨU (chưa phát triển) -->
-  <div id="tt-tab-tracuu" class="tt-tab-content" style="text-align:center; padding: 50px 20px;">
-    <h3 style="color:#999; font-weight: normal;">🚧 Tính năng Tra cứu đang phát triển...</h3>
+  <!-- TAB 2: TRA CỨU -->
+  <div id="tt-tab-tracuu" class="tt-tab-content">
+    <h2>📅 Tra cứu lịch trông trưa</h2>
+    <div class="tt-form-row">
+      <div class="tt-form-group">
+        <label for="ttTcThang">Tháng tra cứu</label>
+        <input type="month" id="ttTcThang" onchange="ttTaiDanhSachThang_()">
+      </div>
+      <button type="button" class="tt-btn-refresh" id="ttBtnTaiLaiThang" onclick="ttTaiDanhSachThang_(true)">↻ Tải lại</button>
+    </div>
+    <div class="tt-section-title">Danh sách trông trưa tháng <span id="ttThangHienThi"></span></div>
+    <p class="tt-lookup-hint">Chọn một ngày để mở lịch của ngày đó ở tab Nhập.</p>
+    <div id="ttCanhBaoThang" class="tt-conflict-warning" role="status" hidden></div>
+    <div id="ttDanhSachThang" aria-busy="false">
+      <div class="tt-empty">Chọn tháng để xem lịch đã lưu.</div>
+    </div>
   </div>
 
   <!-- TAB 3: THỐNG KÊ -->
