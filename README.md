@@ -23,7 +23,10 @@ Tab **Nhập** chỉ tải danh sách theo khoảng ngày đang chọn. Danh sá
 nằm ở **Tra cứu**, tải khi mở tab/chọn tháng chưa có cache và được dùng lại
 trong phiên năm học. Bấm **Tải lại** để cập nhật thay đổi từ người dùng khác;
 sau khi lưu lịch hoặc sửa ngày nghỉ, cache tự mất hiệu lực và chỉ đọc lại
-khi cần Tra cứu. Chọn một ngày trong danh sách để mở lịch ở Nhập.
+khi cần Tra cứu. Có thể kết hợp bộ lọc họ tên, bộ phận và lớp trên dữ liệu
+đã tải (không gọi lại server). Tìm kiếm không phân biệt dấu hay hoa/thường;
+cảnh báo trùng lớp vẫn tính trên cả tháng. Chọn một ngày trong danh sách để
+mở lịch đầy đủ của ngày đó ở Nhập.
 File XLSX được tạo trong một workbook tạm riêng, tải nội dung trước khi thu
 dọn; không tạo/xóa tab tạm trong workbook năm học.
 

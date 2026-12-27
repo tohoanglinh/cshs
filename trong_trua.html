@@ -96,7 +96,23 @@
       </div>
       <button type="button" class="tt-btn-refresh" id="ttBtnTaiLaiThang" onclick="ttTaiDanhSachThang_(true)">↻ Tải lại</button>
     </div>
+    <div class="tt-lookup-filters" role="group" aria-label="Bộ lọc danh sách trông trưa">
+      <div class="tt-form-group">
+        <label for="ttTcLocHoTen">Họ và tên</label>
+        <input type="text" id="ttTcLocHoTen" placeholder="Tìm theo tên..." oninput="ttDoiBoLocTraCuu_()">
+      </div>
+      <div class="tt-form-group">
+        <label for="ttTcLocBoPhan">Bộ phận</label>
+        <input type="text" id="ttTcLocBoPhan" placeholder="VD: CSHS" oninput="ttDoiBoLocTraCuu_()">
+      </div>
+      <div class="tt-form-group">
+        <label for="ttTcLocLop">Lớp trông</label>
+        <input type="text" id="ttTcLocLop" placeholder="VD: 4A1" oninput="ttDoiBoLocTraCuu_()">
+      </div>
+      <button type="button" class="tt-btn-clear-filters" id="ttTcXoaLoc" onclick="ttXoaBoLocTraCuu_()" disabled>Xóa bộ lọc</button>
+    </div>
     <div class="tt-section-title">Danh sách trông trưa tháng <span id="ttThangHienThi"></span></div>
+    <div id="ttTcKetQua" class="tt-lookup-results" role="status" aria-live="polite" hidden></div>
     <p class="tt-lookup-hint">Chọn một ngày để mở lịch của ngày đó ở tab Nhập.</p>
     <div id="ttCanhBaoThang" class="tt-conflict-warning" role="status" hidden></div>
     <div id="ttDanhSachThang" aria-busy="false">
