@@ -251,3 +251,36 @@ assert.equal(ctx.ttDungMauPcnQA_(),false);
 mode='wrong';
 assert.throws(()=>ctx.ttDungMauPcnQA_(),/Cấu hình nguồn mẫu xuất không hợp lệ/);
 console.log('Lunch Excel row ordering, totals, multi-class cells and QA source routing passed');
+
+
+// Lookup filters are conjunctive on each assignment, ignore Vietnamese
+// accents and class-code spacing, and never alter the source/month cache.
+const lookupData = [
+  {ngay:'2026-10-01',ngayHienThi:'01/10/2026',danhSach:[
+    {hoTen:'Đỗ Thị QA',boPhan:'Y tế',lop:'4 A1'},
+    {hoTen:'QA Beta',boPhan:'CSHS',lop:'5A'}
+  ]},
+  {ngay:'2026-10-02',ngayHienThi:'02/10/2026',danhSach:[
+    {hoTen:'Đỗ Thị QA',boPhan:'CSHS',lop:'5A'},
+    {hoTen:'QA Missing',lop:''}
+  ]}
+];
+const beforeLookup = JSON.stringify(lookupData);
+function lookupFilter(hoTen,boPhan,lop) {
+  return JSON.parse(JSON.stringify(ctx.ttLocDanhSachThang_(lookupData,{hoTen,boPhan,lop})));
+}
+assert.equal(lookupFilter('','','').coLoc,false);
+assert.equal(lookupFilter(' do  thi ','','').danhSach.length,2);
+assert.equal(lookupFilter('','y TE','').danhSach.length,1);
+assert.equal(lookupFilter('','',' 4a1 ').danhSach.length,1);
+const exactLookup = lookupFilter('DO THI','y te','4 a1');
+assert.deepEqual(exactLookup.danhSach,[{
+  ngay:'2026-10-01',ngayHienThi:'01/10/2026',
+  danhSach:[lookupData[0].danhSach[0]],tongNguoi:2
+}]);
+assert.equal(lookupFilter('QA Beta','y te','').danhSach.length,0);
+assert.equal(lookupFilter('Đỗ Thị','CSHS','4A1').danhSach.length,0);
+assert.equal(lookupFilter('QA Missing','','').danhSach.length,1);
+assert.equal(lookupFilter('  ','','').coLoc,false);
+assert.equal(JSON.stringify(lookupData),beforeLookup);
+console.log('Lunch lookup: combined filters, normalization, missing fields and immutable cache passed');

@@ -208,6 +208,8 @@ with sync_playwright() as pw:
                      'danhSach': [{'hoTen': 'QA Extra', 'boPhan': 'QA', 'lop': '4A'}]}
                     for d in (6, 7, 8)
                 ]
+                month_list[-1]['danhSach'].append(
+                    {'hoTen': 'Đỗ Thị QA', 'boPhan': 'Y tế', 'lop': '4 A1'})
                 lookup = page.locator('.tt-nav-item').nth(1)
                 entry = page.locator('.tt-nav-item').nth(0)
                 lookup.press('Enter')
@@ -217,7 +219,36 @@ with sync_playwright() as pw:
                 entry.press('Enter')
                 lookup.press('Enter')
                 assert page.evaluate('requestCounts.ttLayTheoThang') == 1
+                # Typing while loading must not replace the loading state or request data.
+                page.fill('#ttTcLocHoTen', 'do thi')
+                assert 'Đang tải' in page.inner_text('#ttDanhSachThang')
+                assert page.evaluate('requestCounts.ttLayTheoThang') == 1
                 page.evaluate('data => requests.ttLayTheoThang.ok(data)', month_list)
+                assert page.locator('#ttDanhSachThang .tt-month-day-card').count() == 1
+                assert 'Đỗ Thị QA' in page.inner_text('#ttDanhSachThang')
+                assert '1/2 người' in page.inner_text('#ttDanhSachThang')
+                assert '1 ngày · 1 lượt' in page.inner_text('#ttTcKetQua')
+                assert page.is_visible('#ttCanhBaoThang')
+                page.fill('#ttTcLocBoPhan', 'Y TE')
+                page.fill('#ttTcLocLop', ' 4a1 ')
+                assert page.locator('#ttDanhSachThang .tt-month-day-card').count() == 1
+                assert 'Y tế' in page.inner_text('#ttDanhSachThang')
+                assert 'QA Extra' not in page.inner_text('#ttDanhSachThang')
+                entry.press('Enter')
+                lookup.press('Enter')
+                assert page.input_value('#ttTcLocHoTen') == 'do thi'
+                assert page.input_value('#ttTcLocBoPhan') == 'Y TE'
+                assert page.evaluate('requestCounts.ttLayTheoThang') == 1
+                page.fill('#ttTcLocHoTen', 'QA Extra')
+                assert 'Không tìm thấy' in page.inner_text('#ttDanhSachThang')
+                assert page.is_visible('#ttCanhBaoThang')
+                assert page.evaluate('requestCounts.ttLayTheoThang') == 1
+                page.click('#ttTcXoaLoc')
+                assert page.is_disabled('#ttTcXoaLoc')
+                assert all(page.input_value('#' + id) == '' for id in ('ttTcLocHoTen', 'ttTcLocBoPhan', 'ttTcLocLop'))
+                assert page.locator('#ttDanhSachThang .tt-month-day-card').count() == 5
+                assert not page.is_visible('#ttTcKetQua')
+                check()
                 assert page.is_visible('#ttCanhBaoThang')
                 assert '1 trường hợp' in page.inner_text('#ttCanhBaoThang')
                 assert 'QA Zeta' in page.inner_text('#ttCanhBaoThang')
@@ -227,7 +258,11 @@ with sync_playwright() as pw:
                 entry.press('Enter')
                 lookup.press('Enter')
                 assert 'Trang 2/2' in page.inner_text('.tt-month-pagination')
-                page.locator('.tt-month-pagination .tt-page-btn').nth(0).click()
+                page.fill('#ttTcLocHoTen', 'QA Beta')
+                assert page.locator('#ttDanhSachThang .tt-month-day-card').count() == 2
+                assert 'QA Zeta' not in page.inner_text('#ttDanhSachThang')
+                page.click('#ttTcXoaLoc')
+                assert 'Trang 1/2' in page.inner_text('.tt-month-pagination')
                 page.fill('#ttTcThang', '2026-11')
                 page.evaluate('window.ttOldLookup = requests.ttLayTheoThang')
                 page.fill('#ttTcThang', '2026-12')
@@ -236,6 +271,10 @@ with sync_playwright() as pw:
                 page.evaluate('data => ttOldLookup.ok(data)', month_data)
                 assert page.get_attribute('#ttDanhSachThang', 'aria-busy') == 'true'
                 page.evaluate("requests.ttLayTheoThang.fail('offline')")
+                assert 'Không thể tải danh sách' in page.inner_text('#ttDanhSachThang')
+                page.fill('#ttTcLocBoPhan', 'CSHS')
+                assert 'Không thể tải danh sách' in page.inner_text('#ttDanhSachThang')
+                page.click('#ttTcXoaLoc')
                 assert 'Không thể tải danh sách' in page.inner_text('#ttDanhSachThang')
                 page.click('#ttBtnTaiLaiThang')
                 assert page.evaluate('requestCounts.ttLayTheoThang') == 4

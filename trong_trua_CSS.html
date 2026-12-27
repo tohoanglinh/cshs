@@ -142,6 +142,32 @@
   .tt-month-day-card.active { border-color: #ff9800; background: #fff3e0; }
   .tt-month-day-card:focus-visible { outline: 2px solid #e65100; outline-offset: 2px; }
   .tt-lookup-hint { font-size: 13px; color: #666; margin: 0 0 12px; }
+  .tt-lookup-filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .tt-lookup-filters input { min-height: 44px; }
+  .tt-btn-clear-filters {
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    background: #fff;
+    color: #555;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .tt-btn-clear-filters:disabled { background: #f5f5f5; color: #888; cursor: not-allowed; }
+  .tt-lookup-results { margin: 0 0 10px; color: #555; font-size: 13px; font-weight: 600; }
+  @media (max-width: 600px) {
+    .tt-lookup-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .tt-lookup-filters > :first-child { grid-column: 1 / -1; }
+    .tt-btn-clear-filters { grid-column: 1 / -1; justify-self: end; }
+  }
   .tt-btn-refresh {
     align-self: end;
     min-height: 44px;
