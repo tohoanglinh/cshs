@@ -35,7 +35,7 @@
   (function setupSidebar() {
     var nav = document.getElementById('sidebarModules');
     if (!nav) return;
-    ['dnvtPage','trucCongPage','trongTruaPage','nhanSuPage','cshsPage','kpiPage'].forEach(function(id) {
+    ['cshsPage','nhanSuPage','trucCongPage','dnvtPage','trongTruaPage','kpiPage'].forEach(function(id) {
       var card = document.querySelector('.menu-card[aria-controls="' + id + '"]');
       var btn = card.cloneNode(true);
       btn.className = 'sidebar-link';

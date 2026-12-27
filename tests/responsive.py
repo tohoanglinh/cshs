@@ -63,6 +63,8 @@ with sync_playwright() as pw:
         sidebar = page.locator('.app-sidebar')
         assert sidebar.is_visible() == (width >= 1100)
         assert sidebar.locator('.sidebar-link').count() == 6
+        assert sidebar.locator('.sidebar-link .card-title').all_text_contents() == [
+            'Báo cáo CSHS', 'Nhân sự', 'Trực cổng', 'Đề nghị vật tư', 'Trông trưa', 'Đánh giá KPI']
         assert page.evaluate("getComputedStyle(document.body).color") == 'rgb(21, 35, 59)'
         assert page.evaluate("""[...document.querySelectorAll('input,textarea,select')]
             .every(el => el.type === 'hidden' || el.labels.length || el.ariaLabel)""")
