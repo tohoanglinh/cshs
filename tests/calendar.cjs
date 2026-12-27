@@ -200,16 +200,17 @@ const ttEls = {
 ctx.document = {getElementById:id=>ttEls[id]};
 const ttDay = (ngay, people) => ({ngay:'2026-10-'+ngay,
   danhSach:people.map(([hoTen,lop])=>({hoTen,lop,boPhan:'QA'}))});
-ctx.ttTkDuLieu = [
+const ttMonthData = [
   ttDay('01',[['QA Beta','1A'],['QA Zeta','1 a'],['QA An','2A'],['  QA AN  ','2a']]),
   ttDay('02',[['QA Zeta','3A'],['QA Beta','4A'],['QA An','5A']]),
   ttDay('05',[['QA Zeta','3A'],['QA C','4A']])
 ];
-const conflicts = ctx.ttPhatHienTrungLop_(ctx.ttDanhSachPhangThang_(ctx.ttTkDuLieu));
+const conflicts = ctx.ttPhatHienTrungLop_(ctx.ttDanhSachPhangThang_(ttMonthData));
 assert.equal(conflicts.length,1);
 assert.equal(conflicts[0].ngay,'2026-10-01');
 assert.equal(conflicts[0].lop,'1A');
 assert.equal(conflicts[0].nguoi.size,2);
+ctx.ttTkDuLieu = ctx.ttTongHopThongKe_(ttMonthData);
 ctx.ttRenderThongKe_();
 assert.equal(ttEls.ttTkCanhBao.hidden,false);
 assert.match(ttEls.ttTkCanhBao.innerHTML,/Warning.*1 trường hợp/);
@@ -218,9 +219,35 @@ assert.deepEqual(Array.from(ttEls.ttTkBang.innerHTML.matchAll(/<td class="tt-tk-
   ['QA Zeta','QA An','QA Beta','QA C']);
 assert.deepEqual(Array.from(ttEls.ttTkBang.innerHTML.matchAll(/<td class="tt-tk-tong">(\d+)<\/td>/g),m=>m[1]),['3','2','2','1']);
 assert.equal((ttEls.ttTkBang.innerHTML.match(/tt-lop-trung/g)||[]).length,2);
-ctx.ttTkDuLieu[0].danhSach[1].lop = '7A';
+ttMonthData[0].danhSach[1].lop = '7A';
+ctx.ttTkDuLieu = ctx.ttTongHopThongKe_(ttMonthData);
 ctx.ttRenderThongKe_();
 assert.equal(ttEls.ttTkCanhBao.hidden,true);
 assert.equal(ttEls.ttTkCanhBao.innerHTML,'');
 assert.doesNotMatch(ttEls.ttTkBang.innerHTML,/tt-lop-trung/);
 console.log('Lunch advisory conflict detection, highlighting and monthly order passed');
+
+// The exact same ordered rows and totals feed Excel, including multiple
+// classes on one day and legacy assignments with a missing class.
+const excelData = [
+  ttDay('01',[['QA Beta','1A'],['QA Zeta','1 a'],['QA An','2A'],['  QA AN  ','2B']]),
+  ttDay('02',[['QA Zeta','3A'],['QA Beta',''],['QA An','5A']]),
+  ttDay('05',[['QA Zeta','3A'],['QA C','4A']])
+];
+const excelStats = ctx.ttTongHopThongKe_(excelData);
+const excelRows = JSON.parse(JSON.stringify(ctx.ttDongExcel_(excelStats, [
+  {key:'2026-10-01'}, {key:'2026-10-02'}, {key:'2026-10-05'}
+])));
+assert.deepEqual(excelRows,[
+  [1,'QA Zeta','QA','1 a','3A','3A',3,3],
+  [2,'QA An','QA','2A, 2B','5A','',2,2],
+  [3,'QA Beta','QA','1A','✔','',2,2],
+  [4,'QA C','QA','','','4A',1,1]
+]);
+mode='YEAR_WORKBOOK';
+assert.equal(ctx.ttDungMauPcnQA_(),true);
+mode=null;
+assert.equal(ctx.ttDungMauPcnQA_(),false);
+mode='wrong';
+assert.throws(()=>ctx.ttDungMauPcnQA_(),/Cấu hình nguồn mẫu xuất không hợp lệ/);
+console.log('Lunch Excel row ordering, totals, multi-class cells and QA source routing passed');

@@ -190,23 +190,16 @@ with sync_playwright() as pw:
 
                 # A saved conflict elsewhere in the month still appears in Nhập,
                 # even if outside the currently selected range.
-                month = page.input_value('#ttThang')
-                def assignment(name, class_name):
-                    return {'hoTen': name, 'boPhan': 'QA', 'lop': class_name}
-                def group(date, people):
-                    return {'ngay': month + date, 'ngayHienThi': date[1:] + '/10/2026', 'danhSach': people}
-                month_data = [
-                    group('-01', [assignment('QA Beta', '1A'), assignment('QA Zeta', '1 a'),
-                                  assignment('QA An', '2A'), assignment('QA An', '2A')]),
-                    group('-02', [assignment('QA Zeta', '3A'), assignment('QA Beta', '4A'), assignment('QA An', '5A')]),
-                    group('-05', [assignment('QA Zeta', '3A'), assignment('QA C', '4A')]),
-                ]
+                month_data = calls['ttThongKeMau']['duLieu']
                 page.evaluate('data => requests.ttLayTheoThang.ok(data)', month_data)
                 assert page.is_visible('#ttCanhBaoThang')
                 assert '1 trường hợp' in page.inner_text('#ttCanhBaoThang')
                 assert 'QA Zeta' in page.inner_text('#ttCanhBaoThang')
+                assert not page.is_visible('#ttBtnXuatExcel')
                 page.locator('.tt-nav-item').nth(2).press('Enter')
-                page.evaluate('data => requests.ttLayTheoThang.ok(data)', month_data)
+                assert page.is_visible('#ttBtnXuatExcel')
+                assert page.is_disabled('#ttBtnXuatExcel')
+                page.evaluate('data => requests.ttLayThongKeThang.ok(data)', calls['ttThongKeMau'])
                 assert page.is_visible('#ttTkCanhBao')
                 assert '1 trường hợp' in page.inner_text('#ttTkCanhBao')
                 assert page.locator('#ttTkBang tbody .tt-lop-trung').count() == 2
@@ -214,8 +207,24 @@ with sync_playwright() as pw:
                     'QA Zeta', 'QA An', 'QA Beta', 'QA C']
                 assert page.locator('#ttTkBang tbody .tt-tk-tong').all_inner_texts() == ['3', '2', '2', '1']
                 check()
-                page.evaluate("requests.ttLayTheoThang.ok([])")
+                # The month on the statistics tab, not the input tab, is exported.
+                page.evaluate("window.taiFileBase64 = (base64, name) => { window.ttDownloaded = {base64,name}; }")
+                page.fill('#ttTkThang', '2026-11')
+                assert page.input_value('#ttThang') == '2026-10'
+                assert page.is_disabled('#ttBtnXuatExcel')
+                page.evaluate('data => requests.ttLayThongKeThang.ok(data)', calls['ttThongKeRong'])
                 assert not page.is_visible('#ttTkCanhBao')
+                assert page.is_enabled('#ttBtnXuatExcel')
+                page.click('#ttBtnXuatExcel')
+                assert page.evaluate('requests.ttXuatExcel.args') == ['2026-11','2627']
+                assert page.is_disabled('#ttBtnXuatExcel')
+                page.evaluate("requests.ttXuatExcel.ok({success:true,base64:'UEs=',fileName:'QA.xlsx'})")
+                assert page.evaluate('window.ttDownloaded') == {'base64':'UEs=','name':'QA.xlsx'}
+                assert page.is_enabled('#ttBtnXuatExcel')
+                page.fill('#ttTkThang','2026-12')
+                page.evaluate("requests.ttLayThongKeThang.fail('offline')")
+                assert page.is_disabled('#ttBtnXuatExcel')
+                assert 'Không thể tải thống kê' in page.inner_text('#ttTkBang')
                 # Restore the mock draft before navigation tests.
                 page.evaluate("ttDanhSachNgayHienTai = JSON.parse(JSON.stringify(ttDanhSachNgayGoc)); ttRenderDanhSachKhoang()")
             tabs = page.locator(':is(.bottom-nav,.tt-bottom-nav,.dv-bottom-nav,.ns-nav-bar,.kpi-tabs):visible button')

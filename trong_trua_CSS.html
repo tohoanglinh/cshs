@@ -219,7 +219,13 @@
     font-weight: bold; cursor: pointer;
   }
   .tt-btn-save { background-color: #1b8754; color: #fff; }
-  .tt-btn-excel { background-color: #e8e8e8; color: #333; }
+  .tt-btn-excel {
+    background-color: #1b8754; color: #fff; flex: 0 0 auto; align-self: end; min-height: 44px;
+  }
+  .tt-btn-excel:disabled { background-color: #e5e7eb; color: #68716d; cursor: not-allowed; }
+  @media (max-width: 600px) {
+    .tt-btn-excel { align-self: stretch; width: 100%; }
+  }
 
   .tt-bottom-nav {
     position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
