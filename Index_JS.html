@@ -22,6 +22,31 @@
   }
 
   var lastMenuCard;
+  // Desktop shortcuts reuse the same module entry points and draft safeguards.
+  function hienMenuHienTai_(pageId) {
+    document.querySelectorAll('.sidebar-link').forEach(function(btn) {
+      if (btn.getAttribute('aria-controls') === pageId) btn.setAttribute('aria-current', 'page');
+      else btn.removeAttribute('aria-current');
+    });
+    var brand = document.querySelector('.sidebar-brand');
+    if (!pageId) brand.setAttribute('aria-current', 'page');
+    else brand.removeAttribute('aria-current');
+  }
+  (function setupSidebar() {
+    var nav = document.getElementById('sidebarModules');
+    if (!nav) return;
+    ['dnvtPage','trucCongPage','trongTruaPage','nhanSuPage','cshsPage','kpiPage'].forEach(function(id) {
+      var card = document.querySelector('.menu-card[aria-controls="' + id + '"]');
+      var btn = card.cloneNode(true);
+      btn.className = 'sidebar-link';
+      btn.removeAttribute('onclick');
+      btn.addEventListener('click', function() {
+        if (uxPage !== id) moChucNang(id, card);
+      });
+      nav.appendChild(btn);
+    });
+    hienMenuHienTai_('');
+  })();
   function moChucNang(pageId, card) {
     anTatCaManHinh_();
     document.getElementById(pageId).style.display = 'block';
@@ -33,6 +58,7 @@
     document.querySelector('.back-home').focus();
 
     uxPage = pageId;
+    hienMenuHienTai_(pageId);
     if (uxStates[pageId] && (uxDirty(pageId) || uxStates[pageId].kind === 'saving')) {
       uxRender();
       return;
@@ -47,6 +73,7 @@
     anTatCaManHinh_();
     document.getElementById('mainPage').style.display = 'block';
     uxPage = '';
+    hienMenuHienTai_('');
     uxRender();
     hienHeaderToTruong(false);
     window.scrollTo(0, 0);
@@ -61,7 +88,7 @@
     var select = document.getElementById('globalSelectNamHoc');
     var previous = select.value;
     if (!previous) {
-      document.querySelectorAll('.menu-card').forEach(function(b) { b.disabled = true; });
+      document.querySelectorAll('.menu-card,.sidebar-link').forEach(function(b) { b.disabled = true; });
       return;
     }
     function applyYear() {

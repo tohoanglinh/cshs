@@ -683,14 +683,16 @@
     var batDau = ttThangTrangHienTai * TT_SO_NGAY_MOI_TRANG;
     var dsTrangHienTai = dsDaLoc.slice(batDau, batDau + TT_SO_NGAY_MOI_TRANG);
 
-    var html = '';
+    var html = '<div class="tt-lookup-columns" aria-hidden="true"><span>Họ và tên</span><span>Bộ phận</span><span>Lớp trông</span></div>';
     dsTrangHienTai.forEach(function(ngayObj) {
       var dangChon = !!(ttTuNgayDangXem && ttDenNgayDangXem &&
         ngayObj.ngay >= ttTuNgayDangXem && ngayObj.ngay <= ttDenNgayDangXem);
       var tenNguoi = ngayObj.danhSach.map(function(p) {
-        var chiTiet = [p.lop, ketQua.coLoc ? p.boPhan : ''].filter(Boolean).map(escapeHtml).join(' · ');
-        return escapeHtml(p.hoTen) + (chiTiet ? ' (' + chiTiet + ')' : '');
-      }).join(', ');
+        return '<span class="tt-lookup-person">' +
+          '<span class="tt-lookup-name">' + escapeHtml(p.hoTen) + '</span>' +
+          '<span class="tt-lookup-dept"><span class="tt-mobile-label">Bộ phận: </span>' + escapeHtml(p.boPhan || '—') + '</span>' +
+          '<span class="tt-lookup-class"><span class="tt-mobile-label">Lớp: </span>' + escapeHtml(p.lop || '—') + '</span></span>';
+      }).join('');
 
       html += '<button type="button" class="tt-month-day-card' + (dangChon ? ' active' : '') + '" data-ngay="' +
         escapeHtml(ngayObj.ngay) + '" onclick="ttChonNgayTuThang(this.dataset.ngay)">' +

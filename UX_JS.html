@@ -27,7 +27,7 @@
     uxEl('visitedCount').textContent = ids.length;
     uxEl('draftCount').textContent = pending.length;
     uxEl('errorCount').textContent = ids.filter(id => uxStates[id].kind === 'error').length;
-    document.querySelectorAll('.menu-card').forEach(card => {
+    document.querySelectorAll('.menu-card,.sidebar-link').forEach(card => {
       var id = card.getAttribute('aria-controls');
       var note = pending.includes(id) ? 'Chưa lưu' : uxStates[id]?.kind === 'error' ? 'Có lỗi' : '';
       card.querySelector('small').textContent = note;
