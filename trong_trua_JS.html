@@ -1,5 +1,6 @@
 <script>
   var ttDanhSachGV = [];
+  var ttYeuCauDSGV = 0;
   var ttDanhSachLop = [];
   var ttDanhSachNgayHienTai = [];
   var ttDanhSachNgayGoc = [];
@@ -52,8 +53,19 @@
 
 
   function ttKhoiTao() {
+    var namHoc = maNamHocHienTai();
+    var yeuCau = ++ttYeuCauDSGV;
+    var phienNamHoc = uxStates;
+    ttDanhSachGV = [];
+    ttDanhSachLop = [];
+    document.getElementById('dsHoTenTT').replaceChildren();
+    document.getElementById('dsLopTT').replaceChildren();
+    function conHieuLuc() {
+      return yeuCau === ttYeuCauDSGV && phienNamHoc === uxStates && namHoc === maNamHocHienTai();
+    }
     google.script.run
       .withSuccessHandler(function(res) {
+        if (!conHieuLuc()) return;
         ttDanhSachGV = (res && res.dsgv) || [];
         ttDanhSachLop = (res && res.dsLop) || [];
 
@@ -63,11 +75,16 @@
         document.getElementById('dsLopTT').innerHTML = ttDanhSachLop.map(function(l) {
           return '<option value="' + escapeHtml(l) + '">';
         }).join('');
+        // Tên có thể đã được nhập trong khi danh sách đang tải.
+        ttTuDongDienBoPhan();
+        if (res && res.loi) thongBaoToast('warning', res.loi);
       })
       .withFailureHandler(function(err) {
-        console.error('Lỗi tải danh sách nhân sự Trông trưa: ', err);
+        if (!conHieuLuc()) return;
+        ttTuDongDienBoPhan();
+        thongBaoToast('error', 'Không thể tải danh sách DsTrongTrua. Vui lòng mở lại mục này.');
       })
-      .ttLayDSGV(maNamHocHienTai());
+      .ttLayDSGV(namHoc);
 
     ttDoiKhoangNgay_();
     ttTaiDanhSachThang_();
@@ -95,14 +112,32 @@
     }
   }
 
+  function ttChuanHoaHoTen_(value) {
+    return String(value || '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
+  }
+
   function ttTuDongDienBoPhan() {
-    var ten = document.getElementById('ttHoTen').value.trim().toLowerCase();
+    var ten = ttChuanHoaHoTen_(document.getElementById('ttHoTen').value);
     var elBoPhan = document.getElementById('ttBoPhan');
-    if (!ten) { elBoPhan.value = ''; return; }
-    var found = ttDanhSachGV.find(function(gv) {
-      return (gv.hoTen || '').trim().toLowerCase() === ten;
+    elBoPhan.value = '';
+    elBoPhan.placeholder = 'Tự động điền';
+    if (!ten) return;
+    var matches = ttDanhSachGV.filter(function(gv) {
+      return ttChuanHoaHoTen_(gv.hoTen) === ten;
     });
-    elBoPhan.value = found ? (found.boPhan || '') : '';
+    var boPhans = Array.from(new Set(matches.map(function(gv) {
+      return String(gv.boPhan || '').trim();
+    })));
+    // Trùng tên nhưng khác bộ phận: không tự chọn nhầm người.
+    if (boPhans.length === 1 && boPhans[0]) {
+      elBoPhan.value = boPhans[0];
+    } else if (boPhans.length > 1) {
+      elBoPhan.placeholder = 'Trùng tên – nhập bộ phận';
+    } else if (matches.length) {
+      elBoPhan.placeholder = 'Chưa có bộ phận – nhập tay';
+    } else {
+      elBoPhan.placeholder = 'Nhập bộ phận nếu cần';
+    }
   }
 
   function ttCapNhatNhanKhoangNgay_(tuNgay, denNgay) {
@@ -436,7 +471,7 @@
     }
 
     document.getElementById('ttHoTen').value = '';
-    document.getElementById('ttBoPhan').value = '';
+    ttTuDongDienBoPhan();
     document.getElementById('ttLop').value = '';
     document.getElementById('ttHoTen').focus();
   }

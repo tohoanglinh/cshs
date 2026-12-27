@@ -74,6 +74,10 @@ with sync_playwright() as pw:
                 page.click('.back-home')
                 card.press('Enter')
             names, selector, expected = modules[i]
+            if i == 3:
+                # Selecting a name before the roster response should still
+                # fill the department when that asynchronous response arrives.
+                page.fill('#ttHoTen', calls['ttLayDSGV']['dsgv'][0]['hoTen'])
             for name in names:
                 page.evaluate("([key,data]) => requests[key].ok(data)", [name, calls[name]])
             check()
@@ -126,6 +130,35 @@ with sync_playwright() as pw:
                 assert 'QA Alpha' in page.inner_text('#tbNhanSuBody')
                 page.fill('#inputSearch', '')
                 assert 'QA Alpha' in page.inner_text('#tbNhanSuBody')
+            if i == 3:
+                # The roster comes from DsTrongTrua, not DSGV. Name entry
+                # accepts typing, paste, whitespace and datalist change events.
+                roster = calls['ttLayDSGV']['dsgv']
+                person = roster[0]
+                assert page.input_value('#ttBoPhan') == person['boPhan']
+                page.fill('#ttHoTen', '  ' + person['hoTen'].upper() + '  ')
+                assert page.input_value('#ttBoPhan') == person['boPhan']
+                page.fill('#ttHoTen', '')
+                assert page.input_value('#ttBoPhan') == ''
+                page.fill('#ttHoTen', 'QA no matching name')
+                assert page.input_value('#ttBoPhan') == ''
+                page.evaluate("""name => {
+                    const el = document.querySelector('#ttHoTen');
+                    el.value = name;
+                    el.dispatchEvent(new Event('change', {bubbles:true}));
+                }""", person['hoTen'])
+                assert page.input_value('#ttBoPhan') == person['boPhan']
+                if len(sys.argv) == 1:
+                    page.fill('#ttHoTen', 'QA Lunch Only')
+                    assert page.input_value('#ttBoPhan') == 'GVBM'
+                    page.fill('#ttHoTen', 'QA  Trùng')
+                    assert page.input_value('#ttBoPhan') == ''
+                    page.fill('#ttHoTen', 'QA Chưa có bộ phận')
+                    assert page.input_value('#ttBoPhan') == ''
+                    page.fill('#ttHoTen', 'QA Alpha')
+                    assert page.input_value('#ttBoPhan') == 'CSHS'
+                page.fill('#ttHoTen', '')
+                assert page.input_value('#ttBoPhan') == ''
             tabs = page.locator(':is(.bottom-nav,.tt-bottom-nav,.dv-bottom-nav,.ns-nav-bar,.kpi-tabs):visible button')
             assert tabs.count() == (0 if i == 1 else 3)
             for tab in tabs.all():
