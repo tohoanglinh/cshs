@@ -89,7 +89,7 @@
         document.getElementById('btnXoaGV').disabled = !nsDaTai;
 
         nsTaoTieuDeBang_(nsHeaders);
-        nsHienThiBang_(nsDataGV);
+        nsTimKiem(); // Giữ kết quả khớp bộ lọc đang hiển thị khi tải lại.
         nsCapNhatDropdownForm_(nsDataGV);
         nsTaoFormInputDong_(nsHeaders);
 
