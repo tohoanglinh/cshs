@@ -332,8 +332,6 @@ function ttXuatExcel(thangStr, maNamHoc) {
     });
   }
 
-  var thuTuGoc = {};
-  thuTuHienThi.forEach(function(hoTen, i) { thuTuGoc[hoTen] = i; });
   var soBuoiMap = {};
   thuTuHienThi.forEach(function(hoTen) {
     var theoNgay = mapNguoi[hoTen].theoNgay;
@@ -343,7 +341,7 @@ function ttXuatExcel(thangStr, maNamHoc) {
   });
   thuTuHienThi.sort(function(a, b) {
     if (soBuoiMap[b] !== soBuoiMap[a]) return soBuoiMap[b] - soBuoiMap[a];
-    return thuTuGoc[a] - thuTuGoc[b];
+    return a.localeCompare(b, "vi");
   });
 
   var tenThangHienThi = "T" + thang + "." + nam;
