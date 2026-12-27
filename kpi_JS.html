@@ -6,7 +6,7 @@
   var kpiParser = new exprEval.Parser();
 
   var kpiDoiChuaLuu = false, kpiNVChon = '', kpiKyChon = '';
-  var kpiReqSeq = 0, kpiDangTai = false;
+  var kpiReqSeq = 0, kpiDangTai = false, kpiDaTai = false, kpiThongKeSeq = 0;
 
   var KPI_REGEX_GIAI = /gi[aả]i/i;
   var kpiDiemGiai = 3;
@@ -17,7 +17,7 @@
   function kpiLoi(msg) { Swal.fire({ icon: 'error', text: msg }); }
 
   function kpiKhoiTao() {
-    kpiReqSeq++; kpiDangTai = false; kpiDoiChuaLuu = false;
+    kpiReqSeq++; kpiDangTai = false; kpiDaTai = false; kpiDoiChuaLuu = false;
     kpiChon = null;
     kpiMuc = {};
     document.getElementById('kpiNoiDung').innerHTML = '';
@@ -90,16 +90,27 @@
 
   function kpiTaiDuLieu() {
     kpiMuc = {};
+    var seq = ++kpiReqSeq, phien = uxStates, namHoc = maNamHocHienTai();
+    kpiDaTai = false;
     if (!kpiChon) { kpiDangTai = false; return kpiVe(); }
-    kpiVe();
-    var maNV = kpiChon.maNV, ky = kpiKyVal(), seq = ++kpiReqSeq;
+    var maNV = kpiChon.maNV, ky = kpiKyVal();
     kpiDangTai = true;
+    kpiVe();
+    function current() { return seq === kpiReqSeq && phien === uxStates && namHoc === maNamHocHienTai() && kpiChon && kpiChon.maNV === maNV && kpiKyVal() === ky; }
+    function failed(message) {
+      if (!current()) return;
+      kpiDangTai = false;
+      kpiDaTai = false;
+      kpiVe();
+      kpiLoi(message || 'Không thể tải dữ liệu KPI. Vui lòng thử lại.');
+    }
     document.getElementById('kpiChucVu').textContent = 'Chức vụ: ' + kpiChon.chucVu;
     google.script.run
       .withSuccessHandler(function(r) {
-        if (seq !== kpiReqSeq) return;
+        if (!current()) return;
+        if (!r || !r.success || !Array.isArray(r.items)) return failed(r && r.message);
         kpiDangTai = false;
-        if (!r.success) return kpiLoi(r.message);
+        kpiDaTai = true;
         kpiDoiChuaLuu = false;
         kpiMuc = {};
         r.items.forEach(function(it) {
@@ -115,11 +126,9 @@
         kpiVe();
       })
       .withFailureHandler(function(e) {
-        if (seq !== kpiReqSeq) return;
-        kpiDangTai = false;
-        kpiLoi(e.message);
+        failed(e && e.message);
       })
-      .kpiLayTheoKy(maNV, ky, maNamHocHienTai());
+      .kpiLayTheoKy(maNV, ky, namHoc);
   }
 
   function kpiLoiRangBuoc(g) {
@@ -176,7 +185,7 @@
   }
 
   function kpiTinhLaiKy() {
-    var ky = document.getElementById('kpiTkDen').value;
+    var ky = document.getElementById('kpiTkDen').value, namHoc = maNamHocHienTai(), phien = uxStates;
     Swal.fire({
       title: 'Tính lại điểm?',
       text: 'Tính lại toàn bộ điểm kỳ ' + ky + ' theo cấu hình hiện tại.',
@@ -185,26 +194,28 @@
       confirmButtonText: 'Tính lại',
       cancelButtonText: 'Hủy'
     }).then(function(r) {
-      if (!r.isConfirmed) return;
+      if (!r.isConfirmed || phien !== uxStates || namHoc !== maNamHocHienTai()) return;
+      ++kpiThongKeSeq;
       var box = document.getElementById('kpiTkKetQua');
       box.innerHTML = '<span class="kpi-muted">Đang tính lại...</span>';
-      google.script.run
-        .withSuccessHandler(function(res) {
+      uxRequest('kpiPage', null, function(res) {
           box.innerHTML = '';
-          Swal.fire({ icon: res.success ? 'success' : 'error', text: res.message });
-        })
-        .withFailureHandler(function(e) { box.innerHTML = ''; kpiLoi(e.message); })
-        .kpiTinhLai(ky, maNamHocHienTai());
+          Swal.fire({ icon: res && res.success ? 'success' : 'error', text: res && res.message || 'Không thể tính lại.' });
+        }, function(e) { box.innerHTML = ''; kpiLoi(e && e.message); })
+        .kpiTinhLai(ky, namHoc);
     });
   }
 
   function kpiXemThongKe() {
     var tu = document.getElementById('kpiTkTu').value, den = document.getElementById('kpiTkDen').value;
     var box = document.getElementById('kpiTkKetQua');
+    var seq = ++kpiThongKeSeq, phien = uxStates, namHoc = maNamHocHienTai();
+    function current() { return seq === kpiThongKeSeq && phien === uxStates && namHoc === maNamHocHienTai(); }
     box.innerHTML = '<span class="kpi-muted">Đang thống kê...</span>';
     google.script.run
       .withSuccessHandler(function(r) {
-        if (!r.success) { box.innerHTML = ''; return kpiLoi(r.message); }
+        if (!current()) return;
+        if (!r || !r.success) { box.innerHTML = ''; return kpiLoi(r && r.message); }
         var cot = ['A', 'B', 'C'];
         if (r.tong.D > 0 || r.tong.E > 0) cot = cot.concat(['D', 'E']);
         var td = 'style="padding:8px;border-bottom:1px solid #eee;text-align:center"';
@@ -225,8 +236,8 @@
         if (r.chiTiet.length > 1) html += dong(r.tong, true);
         box.innerHTML = html + '</table>';
       })
-      .withFailureHandler(function(e) { box.innerHTML = ''; kpiLoi(e.message); })
-      .kpiThongKe(tu, den, maNamHocHienTai());
+      .withFailureHandler(function(e) { if (current()) { box.innerHTML = ''; kpiLoi(e && e.message); } })
+      .kpiThongKe(tu, den, namHoc);
   }
 
   function kpiNapKyXuat() {
@@ -337,6 +348,12 @@
     var nut = document.getElementById('kpiLuuBtn');
     if (!kpiChon) {
       box.innerHTML = ''; tong.style.display = 'none'; nut.style.display = 'none';
+      return;
+    }
+    if (!kpiDaTai) {
+      box.innerHTML = kpiDangTai ? '<p class="kpi-muted" role="status">Đang tải dữ liệu...</p>' :
+        '<p class="kpi-muted" role="alert">Không thể tải dữ liệu KPI. <button class="kpi-btn" onclick="kpiTaiDuLieu()">Tải lại</button></p>';
+      tong.style.display = 'none'; nut.style.display = 'none';
       return;
     }
     kpiNhom = (kpiDuLieu.config[kpiChon.chucVu] || {}).nhomKPI || [];
@@ -529,7 +546,7 @@
 
   function kpiLuu() {
     if (!kpiChon) return;
-    if (kpiDangTai) return kpiLoi('Đang tải dữ liệu, vui lòng chờ.');
+    if (!kpiDaTai) return kpiLoi('Vui lòng tải dữ liệu KPI thành công trước khi lưu.');
     for (var gi = 0; gi < kpiNhom.length; gi++) {
       var loiRB = kpiLoiRangBuoc(kpiNhom[gi]);
       if (loiRB) return kpiLoi(loiRB);

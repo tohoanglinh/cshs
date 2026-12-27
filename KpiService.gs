@@ -53,17 +53,23 @@ function kpiTaoTongHop(ss, chucVu) {
   return sh;
 }
 
-function kpiDamBaoCot(sh, ma) {
-  var h = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
-  if (h.indexOf(ma) >= 0) return;
+function kpiDamBaoCot(sh, ma, h) {
+  h = h || sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+  if (h.indexOf(ma) >= 0) return h;
   var viTriTong = h.indexOf("TongDiemKPI");
   if (viTriTong < 0) throw new Error("Tab " + sh.getName() + " thiếu cột TongDiemKPI");
   sh.insertColumnBefore(viTriTong + 1);
   sh.getRange(1, viTriTong + 1).setValue(ma).setFontWeight("bold");
+  h.splice(viTriTong, 0, ma);
+  return h;
 }
 
 function kpiLaySheet(maNamHoc, ten) {
-  var sh = moFileNamHoc(maNamHoc).getSheetByName(ten);
+  return kpiLaySheetTuFile_(moFileNamHoc(maNamHoc), ten);
+}
+
+function kpiLaySheetTuFile_(ss, ten) {
+  var sh = ss.getSheetByName(ten);
   if (!sh) throw new Error("Thiếu sheet '" + ten + "'. Hãy chạy kpiSetupSheets() trước.");
   return sh;
 }
@@ -130,6 +136,30 @@ function kpiDocNhanVienDayDu(maNamHoc, maNV) {
     }
   }
   return null;
+}
+
+/** Một ảnh chụp DSGV cho lần lưu/tính lại hiện tại, không cache qua phiên. */
+function kpiDocBangNhanVien_(sh) {
+  var last = sh.getLastRow(), lastCol = sh.getLastColumn();
+  if (!last || !lastCol) throw new Error("Tab DSGV chưa có tiêu đề.");
+  var all = sh.getRange(1, 1, last, lastCol).getDisplayValues();
+  var h = all[0];
+  var cMa = kpiTimCot(h, "Mã nhân viên"), cHoTen = kpiTimCot(h, "Họ tên"), cCV = kpiTimCot(h, "Chức vụ");
+  var cPB = kpiTimCotTuyChon(h, "Phòng ban"), cCD = kpiTimCotTuyChon(h, "Chức danh"), cLop = kpiTimCotTuyChon(h, "Lớp");
+  var map = Object.create(null);
+  for (var i = 1; i < all.length; i++) {
+    var ma = String(all[i][cMa]).trim();
+    if (!ma || map[ma]) continue; // Giữ cách chọn dòng khớp đầu tiên.
+    map[ma] = {
+      maNV: ma,
+      hoTen: String(all[i][cHoTen]).trim(),
+      chucVu: String(all[i][cCV]).trim(),
+      phongBan: cPB >= 0 ? String(all[i][cPB]).trim() : "",
+      chucDanh: cCD >= 0 ? String(all[i][cCD]).trim() : "",
+      lop: cLop >= 0 ? String(all[i][cLop]).trim() : ""
+    };
+  }
+  return map;
 }
 
 function requirePeriod_(year, period) {
@@ -213,30 +243,69 @@ function kpiKhoaCot(ten, i) {
   return 500 + i;
 }
 
-function kpiSapXepCotTongHop(sh) {
-  var lastCol = sh.getLastColumn(), lastRow = sh.getLastRow();
-  if (lastRow < 1 || lastCol < 1) return;
-  var all = sh.getRange(1, 1, lastRow, lastCol).getValues();
-  var thuTu = all[0].map(function(ten, i) { return { i: i, k: kpiKhoaCot(ten, i) }; })
+function kpiSapXepCotTongHop(sh, h) {
+  var lastRow = sh.getLastRow();
+  if (lastRow < 1) return [];
+  if (!h) {
+    var lastCol = sh.getLastColumn();
+    if (lastCol < 1) return [];
+    h = sh.getRange(1, 1, 1, lastCol).getValues()[0].map(String);
+  }
+  var thuTu = h.map(function(ten, i) { return { i: i, k: kpiKhoaCot(ten, i) }; })
     .sort(function(a, b) { return a.k - b.k || a.i - b.i; });
   var doi = thuTu.map(function(c) { return c.i; });
-  if (doi.every(function(v, j) { return v === j; })) return;
+  if (doi.every(function(v, j) { return v === j; })) return h;
+  // Chỉ đọc toàn bộ bảng nếu thứ tự cột thực sự cần thay đổi.
+  var all = sh.getRange(1, 1, lastRow, h.length).getValues();
   var moi = all.map(function(r) { return doi.map(function(i) { return r[i]; }); });
-  sh.getRange(1, 1, moi.length, lastCol).setValues(moi);
+  sh.getRange(1, 1, moi.length, h.length).setValues(moi);
+  return doi.map(function(i) { return h[i]; });
 }
 
-function kpiDamBaoCotLop(sh) {
-  var h = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
-  if (h.indexOf("Lớp") >= 0) return;
-  sh.insertColumnAfter(h.indexOf("KyDanhGia") + 1);
-  sh.getRange(1, h.indexOf("KyDanhGia") + 2).setValue("Lớp").setFontWeight("bold");
+function kpiDamBaoCotLop(sh, h) {
+  h = h || sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+  if (h.indexOf("Lớp") >= 0) return h;
+  var viTriKy = h.indexOf("KyDanhGia");
+  if (viTriKy < 0) throw new Error("Tab " + sh.getName() + " thiếu cột KyDanhGia");
+  sh.insertColumnAfter(viTriKy + 1);
+  sh.getRange(1, viTriKy + 2).setValue("Lớp").setFontWeight("bold");
+  h.splice(viTriKy + 1, 0, "Lớp");
+  return h;
 }
 
-function kpiDamBaoCotCuoi(sh, ten) {
+function kpiDamBaoCotCuoi(sh, ten, h) {
+  h = h || sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+  if (h.indexOf(ten) >= 0) return h;
+  sh.getRange(1, h.length + 1).setValue(ten).setFontWeight("bold");
+  h.push(ten);
+  return h;
+}
+
+/** Kiểm tra và đọc bảng tổng hợp trước khi ghi log. Dùng lại chỉ trong một lock. */
+function kpiChuanBiTongHop_(ctx, chucVu, diemNhom) {
+  if (ctx.tongHop[chucVu]) return ctx.tongHop[chucVu];
+  if (!Object.prototype.hasOwnProperty.call(KPI_TONGHOP, chucVu)) {
+    throw new Error("Chức vụ KPI không hợp lệ: " + chucVu);
+  }
+  var sh = kpiLaySheetTuFile_(ctx.ss, KPI_TONGHOP[chucVu]);
   var lastCol = sh.getLastColumn();
+  if (!sh.getLastRow() || !lastCol) throw new Error("Tab " + sh.getName() + " chưa có tiêu đề.");
   var h = sh.getRange(1, 1, 1, lastCol).getValues()[0].map(String);
-  if (h.indexOf(ten) >= 0) return;
-  sh.getRange(1, lastCol + 1).setValue(ten).setFontWeight("bold");
+  ["KyDanhGia", "HoTen", "ChucVu", "TongDiemKPI"].forEach(function(ten) {
+    if (h.indexOf(ten) < 0) throw new Error("Tab " + sh.getName() + " thiếu cột " + ten);
+    if (h.indexOf(ten) !== h.lastIndexOf(ten)) throw new Error("Tab " + sh.getName() + " trùng cột " + ten);
+  });
+  ["Lớp", "LyDo", "MaNV"].concat(Object.keys(diemNhom)).forEach(function(ten) {
+    if (h.indexOf(ten) !== h.lastIndexOf(ten)) throw new Error("Tab " + sh.getName() + " trùng cột " + ten);
+  });
+  Object.keys(diemNhom).forEach(function(ma) { kpiDamBaoCot(sh, ma, h); });
+  kpiDamBaoCotLop(sh, h);
+  kpiDamBaoCotCuoi(sh, "LyDo", h);
+  kpiDamBaoCotCuoi(sh, "MaNV", h);
+  h = kpiSapXepCotTongHop(sh, h);
+  var lastRow = sh.getLastRow();
+  var data = lastRow > 1 ? sh.getRange(2, 1, lastRow - 1, h.length).getValues() : [];
+  return ctx.tongHop[chucVu] = { sh: sh, h: h, data: data };
 }
 
 function kpiTimDongTH(data, h, ky, maNV, hoTen) {
@@ -294,12 +363,14 @@ function kpiThongKe(tuKy, denKy, maNamHoc) {
 
 /** Tính lại toàn bộ điểm của 1 kỳ từ KPI_Logs theo cấu hình hiện tại. */
 function kpiTinhLai(ky, maNamHoc) {
+  var lock = LockService.getScriptLock(), daKhoa = false;
   try {
     requirePeriod_(maNamHoc, ky);
-    var logSh = kpiLaySheet(maNamHoc, KPI_TEN_SHEET.LOG);
-    var last = logSh.getLastRow();
-    var logs = last > 1 ? logSh.getRange(2, 1, last - 1, KPI_COT_LOG.length).getValues() : [];
-    var theo = {};
+    lock.waitLock(30000);
+    daKhoa = true;
+    var ctx = kpiNguCanhLuu_(maNamHoc);
+    var logs = kpiDocLogLuu_(ctx);
+    var theo = Object.create(null);
     logs.forEach(function(r) {
       if (kpiChuanKy(r[1]) !== ky) return;
       var ma = String(r[2]);
@@ -319,112 +390,137 @@ function kpiTinhLai(ky, maNamHoc) {
         var mau = g ? g.danhMucLoi.filter(function(d) { return d.noiDung === it.noiDung; })[0] : null;
         if (mau && it.phanLoai === "-") it.diemDonVi = mau.diemDonVi;
       });
-      var r = kpiLuuDuLieu({
-        maNamHoc: maNamHoc, kyDanhGia: ky, maNV: ma, hoTen: nv.hoTen,
-        chucVu: nv.chucVu, items: nv.items, diemNhom: {}, tongDiem: 0
-      });
-      if (r.success) ok++;
-      else loi.push(nv.hoTen + ": " + r.message);
+      try {
+        kpiLuuTrongKhoa_({
+          maNamHoc: maNamHoc, kyDanhGia: ky, maNV: ma, hoTen: nv.hoTen,
+          chucVu: nv.chucVu, items: nv.items, diemNhom: {}, tongDiem: 0
+        }, ctx);
+        ok++;
+      } catch (e) {
+        // Nếu một lần ghi thất bại, không tin ảnh chụp của lần đó nữa.
+        ctx.logs = null;
+        delete ctx.tongHop[nv.chucVu];
+        loi.push(nv.hoTen + ": " + (e.message || e.toString()));
+      }
     });
     return { success: true, message: "Đã tính lại " + ok + " người" + (loi.length ? ". Lỗi: " + loi.join("; ") : "") };
   } catch (e) {
     return { success: false, message: e.message || e.toString() };
+  } finally {
+    if (daKhoa) lock.releaseLock();
   }
+}
+
+/** Ảnh chụp chỉ dùng trong một lần gọi khi đang giữ script lock. */
+function kpiNguCanhLuu_(maNamHoc) {
+  var ss = moFileNamHoc(maNamHoc);
+  return { ss: ss, shLog: kpiLaySheetTuFile_(ss, KPI_TEN_SHEET.LOG),
+    logs: null, nhanVien: null, tongHop: Object.create(null) };
+}
+
+function kpiDocLogLuu_(ctx) {
+  if (ctx.logs) return ctx.logs;
+  var last = ctx.shLog.getLastRow();
+  return ctx.logs = last > 1 ? ctx.shLog.getRange(2, 1, last - 1, KPI_COT_LOG.length).getValues() : [];
 }
 
 /** Lưu KPI của 1 nhân viên trong 1 kỳ (ghi đè log và upsert tab tổng hợp). */
 function kpiLuuDuLieu(p) {
-  var lock = LockService.getScriptLock();
+  var lock = LockService.getScriptLock(), daKhoa = false;
   try {
     requirePeriod_(p.maNamHoc, p.kyDanhGia);
     lock.waitLock(15000);
-
-    var cfg = (KPI_CONFIG[p.chucVu] || {}).nhomKPI || [];
-    var hopLe = { THUONG: true };
-    cfg.forEach(function(g) { hopLe[g.ma] = true; });
-
-    var now = Utilities.formatDate(new Date(), KPI_TZ, "yyyy-MM-dd HH:mm:ss");
-    var dong = [];
-    (p.items || []).forEach(function(it) {
-      if (!hopLe[it.nhomKPI]) throw new Error("Nhóm KPI không thuộc chức vụ này: " + it.nhomKPI);
-      if (it.phanLoai !== "-" && it.phanLoai !== "+") throw new Error("Phân loại phải là - hoặc +");
-      var sl = Number(it.soLuong);
-      if (!(sl >= 1) || sl % 1 !== 0) throw new Error("Số lượng phải là số nguyên từ 1 trở lên");
-      var dv = kpiDiemDonVi(it);
-      if (!isFinite(dv) || dv < 0) throw new Error("Điểm đơn vị không hợp lệ hoặc âm");
-      dong.push([
-        Utilities.getUuid(), p.kyDanhGia, String(p.maNV), p.hoTen, p.chucVu,
-        it.nhomKPI, it.phanLoai, it.noiDung, sl, dv, sl * dv, it.ghiChu || "", now
-      ]);
-    });
-
-    Object.keys(p.diemNhom || {}).forEach(function(ma) {
-      if (!hopLe[ma]) throw new Error("Nhóm không thuộc chức vụ: " + ma);
-      if (!isFinite(Number(p.diemNhom[ma]))) throw new Error("Điểm nhóm " + ma + " không hợp lệ");
-    });
-    var loiRangBuoc = kpiKiemTraRangBuoc(p.chucVu, p.items || []);
-    if (loiRangBuoc) throw new Error(loiRangBuoc);
-
-    var shLog = kpiLaySheet(p.maNamHoc, KPI_TEN_SHEET.LOG);
-    var lastLog = shLog.getLastRow();
-    if (lastLog > 1) {
-      var tatCa = shLog.getRange(2, 1, lastLog - 1, KPI_COT_LOG.length).getValues();
-      var giuLai = tatCa.filter(function(r) {
-        return !(kpiChuanKy(r[1]) === p.kyDanhGia && String(r[2]) === String(p.maNV));
-      });
-      var soXoa = tatCa.length - giuLai.length;
-      if (soXoa > 0) {
-        if (giuLai.length) shLog.getRange(2, 1, giuLai.length, KPI_COT_LOG.length).setValues(giuLai);
-        shLog.getRange(2 + giuLai.length, 1, soXoa, KPI_COT_LOG.length).clearContent();
-      }
-    }
-    if (dong.length) {
-      var dauLog = shLog.getLastRow() + 1;
-      shLog.getRange(dauLog, 2, dong.length, 1).setNumberFormat("@");
-      shLog.getRange(dauLog, 1, dong.length, KPI_COT_LOG.length).setValues(dong);
-    }
-
-    var shTH = kpiLaySheet(p.maNamHoc, KPI_TONGHOP[p.chucVu]);
-    var kqSv = kpiTinhDiemServer(p.chucVu, p.items || []);
-    Object.keys(kqSv.diemNhom).forEach(function(ma) { kpiDamBaoCot(shTH, ma); });
-
-    kpiDamBaoCotLop(shTH);
-    kpiDamBaoCotCuoi(shTH, "LyDo");
-    kpiDamBaoCotCuoi(shTH, "MaNV");
-    kpiSapXepCotTongHop(shTH);
-
-    var lastCol = shTH.getLastColumn();
-    var h = shTH.getRange(1, 1, 1, lastCol).getValues()[0].map(String);
-    var nvInfo = kpiDocNhanVienDayDu(p.maNamHoc, p.maNV);
-    if (!nvInfo) throw new Error("Nhân viên không có trong DSGV: " + p.maNV);
-
-    var gia = {
-      KyDanhGia: p.kyDanhGia,
-      "Lớp": nvInfo.lop,
-      HoTen: p.hoTen,
-      ChucVu: p.chucVu,
-      MaNV: String(p.maNV),
-      TongDiemKPI: kqSv.tong,
-      LyDo: kpiTongHopLyDo(p.items || [])
-    };
-    Object.keys(kqSv.diemNhom).forEach(function(ma) { gia[ma] = kqSv.diemNhom[ma]; });
-    var hang = h.map(function(c) { return gia[c] !== undefined ? gia[c] : ""; });
-
-    var lastTH = shTH.getLastRow();
-    var viTri = 0;
-    if (lastTH > 1) {
-      var ds = shTH.getRange(2, 1, lastTH - 1, lastCol).getValues();
-      var idxTH = kpiTimDongTH(ds, h, p.kyDanhGia, p.maNV, p.hoTen);
-      if (idxTH >= 0) viTri = idxTH + 2;
-    }
-    shTH.getRange(viTri || lastTH + 1, 1, 1, 1).setNumberFormat("@");
-    shTH.getRange(viTri || lastTH + 1, 1, 1, lastCol).setValues([hang]);
-
-    SpreadsheetApp.flush();
-    return { success: true, message: "Đã lưu KPI của " + p.hoTen + " (" + p.kyDanhGia + "), tổng " + kqSv.tong };
+    daKhoa = true;
+    return kpiLuuTrongKhoa_(p, kpiNguCanhLuu_(p.maNamHoc));
   } catch (e) {
     return { success: false, message: e.message || e.toString() };
   } finally {
-    lock.releaseLock();
+    if (daKhoa) lock.releaseLock();
   }
+}
+
+function kpiLuuTrongKhoa_(p, ctx) {
+  if (!Object.prototype.hasOwnProperty.call(KPI_TONGHOP, p.chucVu)) {
+    throw new Error("Chức vụ KPI không hợp lệ: " + p.chucVu);
+  }
+  var cfg = (KPI_CONFIG[p.chucVu] || {}).nhomKPI || [];
+  var hopLe = { THUONG: true };
+  cfg.forEach(function(g) { hopLe[g.ma] = true; });
+
+  var now = Utilities.formatDate(new Date(), KPI_TZ, "yyyy-MM-dd HH:mm:ss");
+  var dong = [];
+  (p.items || []).forEach(function(it) {
+    if (!hopLe[it.nhomKPI]) throw new Error("Nhóm KPI không thuộc chức vụ này: " + it.nhomKPI);
+    if (it.phanLoai !== "-" && it.phanLoai !== "+") throw new Error("Phân loại phải là - hoặc +");
+    var sl = Number(it.soLuong);
+    if (!(sl >= 1) || sl % 1 !== 0) throw new Error("Số lượng phải là số nguyên từ 1 trở lên");
+    var dv = kpiDiemDonVi(it);
+    if (!isFinite(dv) || dv < 0) throw new Error("Điểm đơn vị không hợp lệ hoặc âm");
+    dong.push([
+      Utilities.getUuid(), p.kyDanhGia, String(p.maNV), p.hoTen, p.chucVu,
+      it.nhomKPI, it.phanLoai, it.noiDung, sl, dv, sl * dv, it.ghiChu || "", now
+    ]);
+  });
+
+  Object.keys(p.diemNhom || {}).forEach(function(ma) {
+    if (!hopLe[ma]) throw new Error("Nhóm không thuộc chức vụ: " + ma);
+    if (!isFinite(Number(p.diemNhom[ma]))) throw new Error("Điểm nhóm " + ma + " không hợp lệ");
+  });
+  var loiRangBuoc = kpiKiemTraRangBuoc(p.chucVu, p.items || []);
+  if (loiRangBuoc) throw new Error(loiRangBuoc);
+
+  // Xác thực nhân viên, công thức và toàn bộ phụ thuộc trước khi thay log cũ.
+  if (!ctx.nhanVien) ctx.nhanVien = kpiDocBangNhanVien_(kpiLaySheetTuFile_(ctx.ss, KPI_TEN_SHEET.DSGV));
+  var nvInfo = ctx.nhanVien[String(p.maNV)];
+  if (!nvInfo) throw new Error("Nhân viên không có trong DSGV: " + p.maNV);
+  var kqSv = kpiTinhDiemServer(p.chucVu, p.items || []);
+  var tatCa = kpiDocLogLuu_(ctx);
+  var bang = kpiChuanBiTongHop_(ctx, p.chucVu, kqSv.diemNhom);
+  var shTH = bang.sh, h = bang.h;
+  var gia = {
+    KyDanhGia: p.kyDanhGia,
+    "Lớp": nvInfo.lop,
+    HoTen: p.hoTen,
+    ChucVu: p.chucVu,
+    MaNV: String(p.maNV),
+    TongDiemKPI: kqSv.tong,
+    LyDo: kpiTongHopLyDo(p.items || [])
+  };
+  Object.keys(kqSv.diemNhom).forEach(function(ma) { gia[ma] = kqSv.diemNhom[ma]; });
+  var hang = h.map(function(c) { return gia[c] !== undefined ? gia[c] : ""; });
+  var idxTH = kpiTimDongTH(bang.data, h, p.kyDanhGia, p.maNV, p.hoTen);
+  var viTri = idxTH >= 0 ? idxTH + 2 : bang.data.length + 2;
+
+  // Giữ thứ tự hàng và cách ghi log hiện có; tái sử dụng ảnh chụp sau lần ghi thành công.
+  var shLog = ctx.shLog;
+  var giuLai = tatCa.filter(function(r) {
+    return !(kpiChuanKy(r[1]) === p.kyDanhGia && String(r[2]) === String(p.maNV));
+  });
+  var soXoa = tatCa.length - giuLai.length;
+  if (soXoa > 0) {
+    if (giuLai.length) shLog.getRange(2, 1, giuLai.length, KPI_COT_LOG.length).setValues(giuLai);
+    shLog.getRange(2 + giuLai.length, 1, soXoa, KPI_COT_LOG.length).clearContent();
+  }
+  var coTheDungLai = true;
+  if (dong.length) {
+    var dauLog = shLog.getLastRow() + 1;
+    coTheDungLai = dauLog === giuLai.length + 2;
+    shLog.getRange(dauLog, 2, dong.length, 1).setNumberFormat("@");
+    shLog.getRange(dauLog, 1, dong.length, KPI_COT_LOG.length).setValues(dong);
+  } else {
+    coTheDungLai = shLog.getLastRow() === giuLai.length + 1;
+  }
+  shTH.getRange(viTri, 1, 1, 1).setNumberFormat("@");
+  shTH.getRange(viTri, 1, 1, h.length).setValues([hang]);
+  SpreadsheetApp.flush();
+  // setValues có thể diễn giải chuỗi bắt đầu bằng "=" thành công thức;
+  // trường hợp đó đọc lại ở lần kế tiếp thay vì giữ giá trị chưa tính toán.
+  function coCongThuc(row) {
+    return row.some(function(v) { return typeof v === "string" && v.charAt(0) === "="; });
+  }
+  ctx.logs = coTheDungLai && !dong.some(coCongThuc) ? giuLai.concat(dong) : null;
+  if (coCongThuc(hang)) delete ctx.tongHop[p.chucVu];
+  else if (idxTH >= 0) bang.data[idxTH] = hang;
+  else bang.data.push(hang);
+  return { success: true, message: "Đã lưu KPI của " + p.hoTen + " (" + p.kyDanhGia + "), tổng " + kqSv.tong };
 }

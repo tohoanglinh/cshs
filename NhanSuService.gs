@@ -37,8 +37,25 @@ function nsLayCotKhoa_(headers) {
   });
 }
 
+/** Xác minh snapshot của dòng, không phụ thuộc vào chỉ số sau khi người khác sửa/xóa.
+ * So sánh tiêu đề và giá trị hiển thị, bỏ STT/thâm niên vốn có thể tự thay đổi.
+ */
+function nsKiemTraDong_(sheet, rowNum, snapshot) {
+  if (rowNum < 2 || rowNum > sheet.getLastRow()) return false;
+  if (!snapshot) return true; // tương thích client cũ
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0];
+  if (!Array.isArray(snapshot.headers) || !Array.isArray(snapshot.values) ||
+      JSON.stringify(headers) !== JSON.stringify(snapshot.headers) ||
+      snapshot.values.length !== headers.length) return false;
+  var current = sheet.getRange(rowNum, 1, 1, headers.length).getDisplayValues()[0];
+  return headers.every(function(h, i) {
+    var title = boDauTiengVietGS(h);
+    return title.includes("stt") || title.includes("tham nien") || String(current[i]) === String(snapshot.values[i]);
+  });
+}
+
 /** Thêm mới hoặc cập nhật một nhân sự trên tab DSGV (bảo toàn cột công thức). */
-function nsLuu(maNamHoc, rowValues, rowNum) {
+function nsLuu(maNamHoc, rowValues, rowNum, snapshot) {
   return cshsWithWriteLock_(function() { try {
     if (!maNamHoc || !Array.isArray(rowValues) || rowValues.length === 0) {
       return { success: false, message: "Dữ liệu nhân sự không hợp lệ." };
@@ -50,7 +67,12 @@ function nsLuu(maNamHoc, rowValues, rowNum) {
     var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
     var isCotKhoa = nsLayCotKhoa_(headers);
 
-    if (rowNum && rowNum > 1) {
+    if (rowValues.length !== headers.length) return cshsFailure_("Cấu trúc danh sách đã thay đổi. Vui lòng tải lại.");
+    if (rowNum !== null && rowNum !== undefined && rowNum !== "") {
+      rowNum = Number(rowNum);
+      if (!Number.isInteger(rowNum) || !nsKiemTraDong_(sheet, rowNum, snapshot)) {
+        return cshsFailure_("Nhân sự hoặc cấu trúc bảng đã thay đổi. Vui lòng tải lại danh sách.");
+      }
       for (var i = 0; i < rowValues.length; i++) {
         if (!isCotKhoa[i]) {
           sheet.getRange(rowNum, i + 1).setValue(rowValues[i]);
@@ -81,7 +103,7 @@ function nsLuu(maNamHoc, rowValues, rowNum) {
 }
 
 /** Xóa một dòng nhân sự khỏi tab DSGV. */
-function nsXoa(maNamHoc, rowNum) {
+function nsXoa(maNamHoc, rowNum, snapshot) {
   return cshsWithWriteLock_(function() { try {
     rowNum = Number(rowNum);
     if (!isFinite(rowNum) || rowNum <= 1 || Math.floor(rowNum) !== rowNum) {
@@ -89,11 +111,11 @@ function nsXoa(maNamHoc, rowNum) {
     }
     var ss = moFileNamHoc(maNamHoc);
     var sheet = ss.getSheetByName("DSGV");
-    if (sheet && rowNum <= sheet.getLastRow()) {
+    if (sheet && nsKiemTraDong_(sheet, rowNum, snapshot)) {
       sheet.deleteRow(rowNum);
       return { success: true, message: "Xóa thành công!" };
     }
-    return { success: false, message: "Lỗi dòng cần xóa!" };
+    return { success: false, message: "Nhân sự hoặc cấu trúc bảng đã thay đổi. Vui lòng tải lại danh sách." };
   } catch (err) {
     return { success: false, message: "Lỗi hệ thống: " + err.toString() };
   } });

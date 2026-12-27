@@ -2,6 +2,7 @@
   var bcCurrentData = [];
   var bcCurrentPage = 1;
   var bcLookupSeq = 0;
+  var bcThongKeSeq = 0;
   var BC_PAGE_SIZE = 10;
 
 
@@ -272,6 +273,9 @@
   }
 
   function bcXoaTrucTiep(rowIndex, maNamHoc) {
+    var item = bcCurrentData.find(function(r) { return r.rowIndex === rowIndex; });
+    if (!item || !item.rowSnapshot) return;
+    var phien = uxStates, seq = bcLookupSeq, snapshot = item.rowSnapshot;
     Swal.fire({
       title: 'Xác nhận xóa?',
       text: 'Bạn có chắc chắn muốn xóa báo cáo này không? Hành động này không thể hoàn tác.',
@@ -282,7 +286,7 @@
       confirmButtonText: 'Đồng ý xóa',
       cancelButtonText: 'Hủy'
     }).then(function(result) {
-      if (!result.isConfirmed) return;
+      if (!result.isConfirmed || phien !== uxStates || seq !== bcLookupSeq || maNamHocHienTai() !== maNamHoc) return;
       var listContainer = document.getElementById('listBaoCao');
       if (listContainer) {
         listContainer.style.opacity = '0.5';
@@ -317,7 +321,7 @@
           Swal.fire({ icon: 'error', title: 'Lỗi khi xóa!', text: err, confirmButtonColor: '#d33', confirmButtonText: 'Đóng' });
           khoiPhuc();
         })
-        .bcXoaMot(rowIndex, maNamHoc || maNamHocHienTai());
+        .bcXoaMot(rowIndex, maNamHoc, snapshot);
     });
   }
 
@@ -341,6 +345,14 @@
     var boxLoi = document.getElementById('boxTopLoi');
     var boxLop = document.getElementById('boxTopLop');
     var boxLopIt = document.getElementById('boxTopLopItNhat');
+    var seq = ++bcThongKeSeq, phien = uxStates, namHoc = maNamHocHienTai();
+    function current() {
+      return seq === bcThongKeSeq && phien === uxStates && namHoc === maNamHocHienTai();
+    }
+    function failed() {
+      if (!current()) return;
+      [boxLoi, boxLop, boxLopIt].forEach(function(el) { el.textContent = 'Không thể tải thống kê. Vui lòng thử lại.'; });
+    }
 
     if (!tuNgay || !denNgay) {
       var warn = '<span style="color:#e65100;">⚠️ Vui lòng chọn Từ ngày và Đến ngày.</span>';
@@ -355,7 +367,8 @@
     boxLopIt.innerHTML = bcLoadingHTML('Đang tính toán...');
 
     google.script.run.withSuccessHandler(function(res) {
-      if (!res) return;
+      if (!current()) return;
+      if (!res || res.loi) return failed();
 
       function renderStatList(items, prefix, colorStyle) {
         if (!items || items.length === 0) return 'Không có dữ liệu trong khoảng thời gian này';
@@ -368,7 +381,7 @@
       boxLoi.innerHTML = renderStatList(res.topLoi, '', '');
       boxLop.innerHTML = renderStatList(res.topLop, 'Lớp ', '#c62828');
       boxLopIt.innerHTML = renderStatList(res.topLopItNhat, 'Lớp ', '#2e7d32');
-    }).bcLayThongKe({ tuNgay: tuNgay, denNgay: denNgay, maNamHoc: maNamHocHienTai() });
+    }).withFailureHandler(failed).bcLayThongKe({ tuNgay: tuNgay, denNgay: denNgay, maNamHoc: namHoc });
   }
 
   function bcTaiFile(dinhDang) {
@@ -390,6 +403,12 @@
   }
 
   function bcXoaTheoBoLoc() {
+    if (!bcCurrentData.length || bcCurrentData.some(function(r) { return !r.rowSnapshot; })) {
+      return thongBaoToast('warning', 'Vui lòng tải danh sách báo cáo trước khi xóa.');
+    }
+    var filter = bcLayBoLoc(), phien = uxStates, seq = bcLookupSeq;
+    var expected = bcCurrentData.map(function(r) { return r.rowSnapshot; });
+    function current() { return phien === uxStates && seq === bcLookupSeq && JSON.stringify(filter) === JSON.stringify(bcLayBoLoc()); }
     Swal.fire({
       title: '⚠️ CẢNH BÁO NGUY HIỂM!',
       html: 'Hành động này sẽ <b>XÓA TOÀN BỘ</b> các báo cáo đang hiển thị theo bộ lọc tìm kiếm hiện tại!<br>Dữ liệu đã xóa <b>KHÔNG THỂ KHÔI PHỤC LAI</b>.<br><br>Nếu chắc chắn muốn xóa, cô vui lòng gõ chữ <b>DONGYXOA</b> vào ô bên dưới:',
@@ -424,13 +443,15 @@
         confirmButtonText: 'Đồng ý xóa',
         cancelButtonText: 'Hủy'
       }).then(function(confirmFinal) {
-        if (!confirmFinal.isConfirmed) return;
+        if (!confirmFinal.isConfirmed || !current()) return;
         google.script.run
           .withSuccessHandler(function(msg) {
             Swal.fire({ icon: msg && msg.success ? 'success' : 'error', title: msg && msg.success ? 'Đã xóa' : 'Lỗi', text: (msg && msg.message) || 'Không thể xóa báo cáo.', confirmButtonColor: '#1b8754', confirmButtonText: 'Đồng ý' });
-            bcTraCuuData();
+            if (current()) bcTraCuuData();
+          }).withFailureHandler(function(err) {
+            if (current()) Swal.fire({ icon: 'error', text: err && err.message || 'Không thể xóa báo cáo.' });
           })
-          .bcXoaTheoBoLoc(bcLayBoLoc());
+          .bcXoaTheoBoLoc(filter, expected);
       });
     });
   }

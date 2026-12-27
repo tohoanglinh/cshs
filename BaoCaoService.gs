@@ -117,6 +117,7 @@ function bcLayDanhSach(filter) {
       var ngayFormatted = Utilities.formatDate(ngayBC, Session.getScriptTimeZone(), "dd/MM/yyyy");
       result.push({
         rowIndex: i + 1,
+        rowSnapshot: bcRowSnapshot_(row),
         ngay: ngayFormatted,
         lop: row[2],
         noiDung: chiTietHTML.join("<br>") || "Không có vi phạm/ghi chú",
@@ -126,8 +127,12 @@ function bcLayDanhSach(filter) {
 
     return result.reverse();
   } catch (error) {
-    return [];
+    throw new Error("Không thể tải báo cáo: " + error.message);
   }
+}
+
+function bcRowSnapshot_(row) {
+  return JSON.stringify(Array.from({length: 10}, function(_, i) { return row[i] == null ? '' : row[i]; }));
 }
 
 /** Thống kê top 5 lỗi, top 5 lớp nhắc nhở nhiều nhất và ít nhất (gồm lớp 0 lần). */
@@ -187,12 +192,12 @@ function bcLayThongKe(filter) {
       topLopItNhat: topAsc(lopCount)
     };
   } catch (e) {
-    return { topLoi: [], topLop: [], topLopItNhat: [] };
+    return { topLoi: [], topLop: [], topLopItNhat: [], loi: e.message || e.toString() };
   }
 }
 
 /** Xóa 1 dòng báo cáo theo rowIndex. */
-function bcXoaMot(rowIndex, maNamHoc) {
+function bcXoaMot(rowIndex, maNamHoc, rowSnapshot) {
   return cshsWithWriteLock_(function() { try {
     rowIndex = Number(rowIndex);
     if (!isFinite(rowIndex) || rowIndex < 2 || Math.floor(rowIndex) !== rowIndex) {
@@ -200,6 +205,9 @@ function bcXoaMot(rowIndex, maNamHoc) {
     }
     var sheet = laySheetNamHoc(maNamHoc, "BaoCao");
     if (rowIndex > sheet.getLastRow()) return cshsFailure_("Không tìm thấy báo cáo cần xóa.");
+    if (rowSnapshot !== undefined && bcRowSnapshot_(sheet.getRange(rowIndex, 1, 1, 10).getValues()[0]) !== rowSnapshot) {
+      return cshsFailure_("Báo cáo đã thay đổi. Vui lòng tải lại danh sách trước khi xóa.");
+    }
     sheet.deleteRow(rowIndex);
     return cshsSuccess_("Đã xóa báo cáo thành công!");
   } catch (error) {
@@ -208,12 +216,15 @@ function bcXoaMot(rowIndex, maNamHoc) {
 }
 
 /** Xóa hàng loạt báo cáo khớp bộ lọc hiện tại. */
-function bcXoaTheoBoLoc(filter) {
+function bcXoaTheoBoLoc(filter, expected) {
   return cshsWithWriteLock_(function() { try {
     bcTaoKhoangNgayLoc_(filter);
     var sheet = laySheetNamHoc(filter.maNamHoc, "BaoCao");
     var list = bcLayDanhSach(filter);
     if (list.length === 0) return cshsFailure_("Không có báo cáo nào để xóa.");
+    if (Array.isArray(expected) && JSON.stringify(list.map(function(r){return r.rowSnapshot;})) !== JSON.stringify(expected)) {
+      return cshsFailure_("Danh sách báo cáo đã thay đổi. Vui lòng tải lại trước khi xóa.");
+    }
     list.sort(function(a, b) { return b.rowIndex - a.rowIndex; });
     list.forEach(function(item) { sheet.deleteRow(item.rowIndex); });
     return cshsSuccess_("Đã xóa " + list.length + " báo cáo!");
