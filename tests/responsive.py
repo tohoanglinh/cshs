@@ -70,8 +70,10 @@ with sync_playwright() as pw:
         assert emblem.is_visible()
         assert emblem.evaluate("el => getComputedStyle(el).backgroundImage.startsWith('url(\"data:image/png;base64,')")
         assert sidebar.locator('.sidebar-link').count() == 6
-        assert sidebar.locator('.sidebar-link .card-title').all_text_contents() == [
-            'Báo cáo CSHS', 'Nhân sự', 'Trực cổng', 'Đề nghị vật tư', 'Trông trưa', 'Đánh giá KPI']
+        expected_order = ['Báo cáo CSHS', 'Trực cổng', 'Nhân sự',
+                          'Trông trưa', 'Đề nghị vật tư', 'Đánh giá KPI']
+        assert page.locator('.menu-card .card-title').all_text_contents() == expected_order
+        assert sidebar.locator('.sidebar-link .card-title').all_text_contents() == expected_order
         assert page.evaluate("getComputedStyle(document.body).color") == 'rgb(25, 46, 37)'
         assert page.evaluate("""[...document.querySelectorAll('input,textarea,select')]
             .every(el => el.type === 'hidden' || el.labels.length || el.ariaLabel)""")
