@@ -35,8 +35,9 @@
   (function setupSidebar() {
     var nav = document.getElementById('sidebarModules');
     if (!nav) return;
-    ['cshsPage','nhanSuPage','trucCongPage','dnvtPage','trongTruaPage','kpiPage'].forEach(function(id) {
-      var card = document.querySelector('.menu-card[aria-controls="' + id + '"]');
+    // Follow the home grid order so both navigation menus stay consistent.
+    document.querySelectorAll('.menu-grid .menu-card').forEach(function(card) {
+      var id = card.getAttribute('aria-controls');
       var btn = card.cloneNode(true);
       btn.className = 'sidebar-link';
       btn.removeAttribute('onclick');
