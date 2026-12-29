@@ -26,19 +26,45 @@
 }
 
 .tc-week-selector {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, auto) auto;
   align-items: center;
   justify-content: center;
-  flex-wrap: nowrap;
-  white-space: nowrap;
-  gap: 8px;
+  gap: clamp(8px, 3vw, 48px);
   background: #f8f9fa;
   padding: 8px 12px;
   border-radius: 8px;
   margin-bottom: 15px;
 }
 
-.tc-week-selector span {
+.tc-week-range {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  gap: 8px;
+}
+
+.tc-week-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid var(--mc-control);
+  border-radius: 8px;
+  background: var(--mc-primary);
+  color: #fff;
+  white-space: nowrap;
+  font-weight: 650;
+}
+.tc-week-arrow:enabled:hover { background: var(--mc-primary-dark); }
+.tc-week-arrow .tc-arrow-icon { font-size: 24px; line-height: 1; }
+
+.tc-week-range span {
   font-size: 15px;
   font-weight: 600;
   color: #333;
@@ -232,8 +258,11 @@
 @media (max-width: 600px) {
   .tc-container { padding: 12px 8px; }
   .tc-title { font-size: 18px; }
-  .tc-week-selector { gap: 8px; padding: 8px 10px; }
-  .tc-week-selector input[type="date"] { max-width: 138px; }
+  .tc-week-selector { gap: 6px; padding: 8px 6px; }
+  .tc-week-arrow { padding: 6px; }
+  .tc-arrow-label { display: none; }
+  .tc-week-range { gap: 4px; }
+  .tc-week-selector input[type="date"] { max-width: min(138px, 100%); }
 
   .tc-table th, .tc-table td { padding: 6px 4px; font-size: 14px; }
   .tc-table th { font-size: 13px; }

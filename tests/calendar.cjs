@@ -97,6 +97,15 @@ ctx.Swal.fire = () => {throw new Error('Unexpected confirmation')};
 ctx.tcKiemTraDoiTuan();
 assert.equal(gateDate.value,'2026-12-07');
 assert.equal(weekLoads,2);
+// Adjacent calendar weeks respect partial first/last weeks and cross years.
+const targetWeek = (value, direction) => ctx.tcTuanLienKe_(direction,{value,min:'2026-09-01',max:'2027-08-31'});
+assert.equal(targetWeek('2026-09-01',-1),'');
+assert.equal(targetWeek('2026-09-01',1),'2026-09-07');
+assert.equal(targetWeek('2026-09-07',-1),'2026-09-01');
+assert.equal(targetWeek('2026-12-30',1),'2027-01-04');
+assert.equal(targetWeek('2027-01-04',-1),'2026-12-28');
+assert.equal(targetWeek('2027-08-30',1),'');
+assert.equal(targetWeek('2027-08-30',-1),'2027-08-23');
 // Delayed report lookup must never render an old year's row indices using
 // the currently selected year; the UI's delete action uses those indices.
 const reportEls = {
