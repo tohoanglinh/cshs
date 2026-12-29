@@ -7,11 +7,43 @@
     tcTaiDuLieu();
   }
 
+  // Move between calendar weeks, including a partial first week of the school year.
+  function tcTuanLienKe_(direction, input) {
+    if (!input.value || !input.min || !input.max || (direction !== -1 && direction !== 1)) return '';
+    var monday = new Date(input.value + 'T12:00:00');
+    if (isNaN(monday.getTime())) return '';
+    monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
+    if (direction < 0 && formatDateYMD(monday) <= input.min) return '';
+    monday.setDate(monday.getDate() + direction * 7);
+    var target = formatDateYMD(monday);
+    if (target < input.min) target = input.min;
+    return target > input.max || target === input.value ? '' : target;
+  }
+
+  function tcCapNhatNutTuan_(busy) {
+    var input = document.getElementById('tcTuNgay');
+    var prev = document.getElementById('tcTuanTruoc');
+    var next = document.getElementById('tcTuanSau');
+    if (prev) prev.disabled = !!busy || !tcTuanLienKe_(-1, input);
+    if (next) next.disabled = !!busy || !tcTuanLienKe_(1, input);
+  }
+
+  function tcChuyenTuan(direction) {
+    var input = document.getElementById('tcTuNgay');
+    var button = document.getElementById(direction < 0 ? 'tcTuanTruoc' : 'tcTuanSau');
+    if (button && button.disabled) return;
+    var target = tcTuanLienKe_(direction, input);
+    if (!target) return;
+    input.value = target;
+    tcKiemTraDoiTuan();
+  }
+
   function tcTaiDuLieu() {
     var tuNgayVal = document.getElementById('tcTuNgay').value;
     var loading = document.getElementById('tcLoading');
     if (loading) loading.style.display = 'flex';
     tcDuLieuSanSang = false;
+    tcCapNhatNutTuan_(true);
     document.getElementById('btnSua').disabled = true;
     document.getElementById('btnLuu').disabled = true;
     document.getElementById('btnHuy').disabled = true;
@@ -28,6 +60,7 @@
         tcDuLieuGoc = JSON.parse(JSON.stringify((res && res.lichTruc) || []));
         tcCapNhatNgayTrongTuan(tcDuLieuGoc);
         tcKhoaLichTruc();
+        tcCapNhatNutTuan_(false);
         if (loading) loading.style.display = 'none';
       }, function(err) {
         if (loading) loading.style.display = 'none';
@@ -40,6 +73,7 @@
     tcDuLieuSanSang = false;
     tcDuLieuGoc = [];
     tcDSGV = [];
+    tcCapNhatNutTuan_(false);
     document.getElementById('tcLoading').style.display = 'none';
     document.getElementById('tcTableBody').innerHTML = '<tr><td colspan="4" role="alert">Không thể tải lịch trực. <button type="button" onclick="tcTaiDuLieu()">Tải lại</button></td></tr>';
     Swal.fire({ icon: 'error', title: 'Lỗi tải dữ liệu!', text: message || 'Vui lòng tải lại tuần.' });
@@ -217,6 +251,7 @@
           // Keep the week selector in sync with the table and preserved draft.
           var firstRow = document.querySelector('#tcTableBody tr');
           if (firstRow) document.getElementById('tcTuNgay').value = firstRow.getAttribute('data-ngay');
+          tcCapNhatNutTuan_(false);
         }
       });
     } else {
