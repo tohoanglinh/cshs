@@ -1,5 +1,6 @@
 """Run from repo root with Python Playwright and Chromium installed."""
 import base64
+from datetime import date, timedelta
 import json
 import os
 import subprocess
@@ -125,15 +126,41 @@ with sync_playwright() as pw:
                 assert page.get_attribute('.chip', 'aria-pressed') == 'false'
                 assert page.is_enabled('#globalSelectNamHoc')
             if i == 1:
-                # A dismissed week-change prompt must keep the selected date,
-                # rendered week and unsaved edits in sync.
+                # Both arrows are reachable at every viewport, with one
+                # request for the adjacent week and no horizontal overflow.
                 week = page.input_value('#tcTuNgay')
                 row = page.locator('#tcTableBody tr').first
                 assert row.get_attribute('data-ngay') == week
+                previous, following = page.locator('#tcTuanTruoc'), page.locator('#tcTuanSau')
+                assert previous.bounding_box()['width'] >= 44 and following.bounding_box()['width'] >= 44
+                assert previous.bounding_box()['height'] >= 44 and following.bounding_box()['height'] >= 44
+                assert previous.bounding_box()['x'] < page.locator('#tcTuNgay').bounding_box()['x'] < following.bounding_box()['x']
+                assert page.locator('.tc-week-selector').evaluate('el => el.scrollWidth <= el.clientWidth')
+                next_week = (date.fromisoformat(week) + timedelta(days=7)).isoformat()
+                count_before = page.evaluate('requestCounts.tcLayDuLieu')
+                following.click()
+                assert page.input_value('#tcTuNgay') == next_week
+                assert page.evaluate('requests.tcLayDuLieu.args[0]') == next_week
+                assert page.evaluate('requestCounts.tcLayDuLieu') == count_before + 1
+                assert previous.is_disabled() and following.is_disabled()
+                page.evaluate("data => requests.tcLayDuLieu.ok(data)", {'dsgv': calls['tcLayDuLieu']['dsgv'], 'lichTruc': []})
+                assert row.get_attribute('data-ngay') == next_week
+                previous.click()
+                assert page.input_value('#tcTuNgay') == week
+                assert page.evaluate('requestCounts.tcLayDuLieu') == count_before + 2
+                page.evaluate('data => requests.tcLayDuLieu.ok(data)', calls['tcLayDuLieu'])
+                assert row.get_attribute('data-ngay') == week
+                # Cancel a switch with a draft: keep the selector, rows and
+                # unsaved edit, and do not issue a fetch.
                 page.click('#btnSua')
                 field = row.locator('.tc-select').first
                 original = field.input_value()
                 field.fill('QA draft gate')
+                count_before = page.evaluate('requestCounts.tcLayDuLieu')
+                following.click()
+                page.wait_for_function('(week) => document.querySelector("#tcTuNgay").value === week', arg=week)
+                assert field.input_value() == 'QA draft gate'
+                assert page.evaluate('requestCounts.tcLayDuLieu') == count_before
                 page.fill('#tcTuNgay', '2026-10-05')
                 page.wait_for_function('(week) => document.querySelector("#tcTuNgay").value === week', arg=week)
                 assert row.get_attribute('data-ngay') == week
@@ -141,6 +168,45 @@ with sync_playwright() as pw:
                 field.fill(original)
                 page.click('#btnHuy')
                 assert page.is_disabled('#btnLuu')
+                # Confirmed navigation discards only the local draft (never saves it).
+                page.click('#btnSua')
+                row.locator('.tc-select').first.fill('QA discard gate')
+                count_before = page.evaluate('requestCounts.tcLayDuLieu')
+                page.evaluate('window.Swal = {fire:()=>Promise.resolve({isConfirmed:true})}')
+                following.click()
+                page.wait_for_function('count => requestCounts.tcLayDuLieu === count + 1', arg=count_before)
+                assert page.evaluate('requestCounts.tcLuuLich || 0') == 0
+                page.evaluate('window.Swal = {fire:()=>Promise.resolve({})}')
+                page.evaluate("requests.tcLayDuLieu.fail('offline')")
+                assert previous.is_enabled() and following.is_enabled()
+                previous.click()
+                page.evaluate('data => requests.tcLayDuLieu.ok(data)', calls['tcLayDuLieu'])
+                assert row.locator('.tc-select').first.input_value() == original
+                # Partial school-year weeks, including month/year transitions.
+                empty_gate = {'dsgv': calls['tcLayDuLieu']['dsgv'], 'lichTruc': []}
+                page.fill('#tcTuNgay', '2026-09-01')
+                page.evaluate('data => requests.tcLayDuLieu.ok(data)', empty_gate)
+                assert previous.is_disabled() and following.is_enabled()
+                following.click()
+                assert page.input_value('#tcTuNgay') == '2026-09-07'
+                page.evaluate('data => requests.tcLayDuLieu.ok(data)', empty_gate)
+                previous.click()
+                assert page.input_value('#tcTuNgay') == '2026-09-01'
+                page.evaluate('data => requests.tcLayDuLieu.ok(data)', empty_gate)
+                assert previous.is_disabled()
+                page.fill('#tcTuNgay', '2026-12-28')
+                page.evaluate('data => requests.tcLayDuLieu.ok(data)', empty_gate)
+                assert page.inner_text('#tcDenNgayText') == '1/1/2027'
+                following.click()
+                assert page.input_value('#tcTuNgay') == '2027-01-04'
+                page.evaluate('data => requests.tcLayDuLieu.ok(data)', empty_gate)
+                page.fill('#tcTuNgay', '2027-08-30')
+                page.evaluate('data => requests.tcLayDuLieu.ok(data)', empty_gate)
+                assert following.is_disabled() and previous.is_enabled()
+                assert page.locator('#tcTableBody tr').count() == 2
+                # Restore the fixture week for the later cross-module regression.
+                page.fill('#tcTuNgay', week)
+                page.evaluate('data => requests.tcLayDuLieu.ok(data)', calls['tcLayDuLieu'])
             if i == 2:
                 # Input events (paste, touch keyboards and clearing) must filter
                 # without requiring a physical key-release event.

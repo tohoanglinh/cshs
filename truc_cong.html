@@ -4,10 +4,18 @@
   <div class="tc-header">
     <div class="tc-title">Phân Công Trực Cổng</div>
     <div class="tc-week-selector">
-      <span><b>Tuần từ:</b></span>
-      <input type="date" id="tcTuNgay" aria-label="Tuần bắt đầu từ ngày" onchange="tcKiemTraDoiTuan()">
-      <span>➜</span>
-      <span id="tcDenNgayText" style="font-weight: bold; color: #0d47a1;">--/--/----</span>
+      <button type="button" id="tcTuanTruoc" class="tc-week-arrow" aria-label="Tuần trước" title="Tuần trước" onclick="tcChuyenTuan(-1)" disabled>
+        <span class="tc-arrow-icon" aria-hidden="true">←</span><span class="tc-arrow-label">Tuần trước</span>
+      </button>
+      <div class="tc-week-range">
+        <span><b>Tuần từ:</b></span>
+        <input type="date" id="tcTuNgay" aria-label="Tuần bắt đầu từ ngày" onchange="tcKiemTraDoiTuan()">
+        <span>➜</span>
+        <span id="tcDenNgayText" style="font-weight: bold; color: #0d47a1;">--/--/----</span>
+      </div>
+      <button type="button" id="tcTuanSau" class="tc-week-arrow" aria-label="Tuần sau" title="Tuần sau" onclick="tcChuyenTuan(1)" disabled>
+        <span class="tc-arrow-label">Tuần sau</span><span class="tc-arrow-icon" aria-hidden="true">→</span>
+      </button>
     </div>
   </div>
 
