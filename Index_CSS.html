@@ -134,6 +134,14 @@
   .menu-card svg { background:var(--mc-soft); stroke:var(--mc-primary-dark); border-radius:10px }
   .menu-card:enabled:hover,.menu-card:active { border-color:var(--mc-primary); background:#f8fbf8 }
   .menu-card small { font-size:15px }
+  .session-advanced { margin-top:24px }
+  .session-advanced > summary {
+    width:fit-content; max-width:100%; min-height:44px; padding:10px 14px;
+    border:1px solid var(--mc-control); border-radius:8px; background:var(--mc-surface);
+    color:var(--mc-primary-dark); font-size:16px; font-weight:650; cursor:pointer;
+  }
+  .session-advanced > summary:hover { background:var(--mc-soft) }
+  .session-advanced[open] > summary { background:var(--mc-soft); margin-bottom:16px }
   .session-summary div { background:var(--mc-soft); border:1px solid var(--mc-line); color:var(--mc-ink); border-radius:10px; font-size:16px }
   .session-summary div:nth-child(2) { background:#fff2d9; color:#734500 }
   .session-summary div:last-child { background:var(--mc-danger-bg); color:var(--mc-danger) }
