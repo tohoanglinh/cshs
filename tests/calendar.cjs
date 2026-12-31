@@ -13,7 +13,18 @@ for (const f of fs.readdirSync('.')) {
   if (f.endsWith('.gs')) new vm.Script(fs.readFileSync(f,'utf8'), {filename:f});
   if (f.endsWith('_JS.html')) new vm.Script(fs.readFileSync(f,'utf8').split('<script>')[1].split('</script>')[0], {filename:f});
 }
-JSON.parse(fs.readFileSync('appsscript.json'));
+const manifest = JSON.parse(fs.readFileSync('appsscript.json'));
+assert.deepEqual(manifest.webapp,{executeAs:'USER_DEPLOYING',access:'MYSELF'});
+assert.ok(manifest.oauthScopes.includes('https://www.googleapis.com/auth/userinfo.email'));
+vm.runInContext(fs.readFileSync('Code.gs','utf8'),ctx);
+ctx.Session.getEffectiveUser = () => {throw Error('Never reveal effective user')};
+ctx.Session.getActiveUser = () => ({getEmail:()=>' qa.account@example.test '});
+assert.equal(ctx.cshsActiveUserEmail_(),'qa.account@example.test');
+ctx.Session.getActiveUser = () => ({getEmail:()=>''});
+assert.equal(ctx.cshsActiveUserEmail_(),'');
+ctx.Session.getActiveUser = () => {throw Error('not authorized')};
+assert.equal(ctx.cshsActiveUserEmail_(),'');
+
 for (const f of ['CoreUtils','KpiService','BaoCaoService','TrongTruaService','DnvtService','TrucCongService'])
   vm.runInContext(fs.readFileSync(f+'.gs','utf8'),ctx);
 const periods = ctx.kpiDanhSachKy('2627');

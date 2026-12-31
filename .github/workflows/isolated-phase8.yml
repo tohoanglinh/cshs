@@ -31,8 +31,8 @@ jobs:
         env:
           GAS_SCRIPT_ID: ${{ secrets.GAS_SCRIPT_ID }}
           CLASP_CREDENTIALS: ${{ secrets.CLASP_CREDENTIALS }}
-          # Last successfully deployed QA source (run 52889825397).
-          HEAD_BASELINE: 2c00216f96a5ea0a271dfd6a5229426fa492f094
+          # Last successfully deployed QA source (run 52890368935).
+          HEAD_BASELINE: 6f354ed78010b42c361341a0b5ac3a1543163394
           QA_TARGET_SHA256: cde0c3b12a6e7ef8bbce03811ee6a817d1c713e7eb326c35ddba850b81a7c224
         run: |
           set -euo pipefail
