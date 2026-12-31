@@ -13,6 +13,7 @@
       <strong>CSHS</strong><span class="sidebar-school">Ngôi Sao Hà Nội</span>
     </button>
     <nav id="sidebarModules" aria-label="Chức năng"></nav>
+    <?!= include('Quick_Links'); ?>
   </aside>
 
   <div id="globalUserHeader" class="user-header-info" style="display: none;">
@@ -45,12 +46,6 @@
 
     </header>
 
-    <h2>Phiên làm việc này</h2>
-    <section class="session-summary" aria-label="Hoạt động trong phiên này">
-      <div>Mục đã mở<strong id="visitedCount">0</strong></div>
-      <div>Mục chưa lưu<strong id="draftCount">0</strong></div>
-      <div>Mục có lỗi<strong id="errorCount">0</strong></div>
-    </section>
     <h2>Chức năng</h2>
     <div class="menu-grid">
       <button class="menu-card" aria-controls="cshsPage" onclick="moChucNang('cshsPage', this)">
@@ -89,6 +84,20 @@
         <small></small>
       </button>
     </div>
+
+    <div class="mobile-quick-links">
+      <?!= include('Quick_Links'); ?>
+    </div>
+
+    <details class="session-advanced" id="sessionAdvanced">
+      <summary>Advanced (Nâng cao)</summary>
+      <h2>Phiên làm việc này</h2>
+      <section class="session-summary" aria-label="Hoạt động trong phiên này">
+        <div>Mục đã mở<strong id="visitedCount">0</strong></div>
+        <div>Mục chưa lưu<strong id="draftCount">0</strong></div>
+        <div>Mục có lỗi<strong id="errorCount">0</strong></div>
+      </section>
+    </details>
   </div>
 
   <!-- MÀN HÌNH 2: BÁO CÁO CSHS -->

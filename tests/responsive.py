@@ -78,6 +78,41 @@ with sync_playwright() as pw:
         assert page.evaluate("getComputedStyle(document.body).color") == 'rgb(25, 46, 37)'
         assert page.evaluate("""[...document.querySelectorAll('input,textarea,select')]
             .every(el => el.type === 'hidden' || el.labels.length || el.ariaLabel)""")
+        # The same external shortcut is available in the sidebar on desktop
+        # and above Advanced on smaller screens. It never navigates CSHS away.
+        links = page.locator('.quick-link')
+        assert links.count() == 2
+        eco_url = 'https://eco.ngoisaohanoi.edu.vn/core_auth/login/?url=/hr'
+        for link in links.all():
+            assert link.get_attribute('href') == eco_url
+            assert link.get_attribute('target') == '_blank'
+            assert set(link.get_attribute('rel').split()) == {'noopener', 'noreferrer'}
+        visible_link = (sidebar if width >= 1100 else page.locator('.mobile-quick-links')).locator('.quick-link')
+        assert visible_link.is_visible() and visible_link.bounding_box()['height'] >= 44
+        assert page.locator('.quick-link:visible').count() == 1
+        before = page.url
+        # Mock the external destination so no actual ECO session or data is accessed.
+        page.context.route(eco_url, lambda route: route.fulfill(body='<h1>QA external link</h1>', content_type='text/html'))
+        with page.expect_popup() as popup_info:
+            visible_link.click()
+        popup = popup_info.value
+        popup.wait_for_load_state('domcontentloaded')
+        assert popup.url == eco_url and popup.locator('h1').inner_text() == 'QA external link'
+        assert page.url == before and page.locator('#mainPage').is_visible()
+        popup.close()
+        # Session diagnostics are after the primary cards and initially collapsed.
+        advanced = page.locator('#sessionAdvanced')
+        toggle = advanced.locator('summary')
+        summary = advanced.locator('.session-summary')
+        assert toggle.is_visible() and toggle.bounding_box()['height'] >= 44
+        assert not summary.is_visible()
+        assert advanced.evaluate("el => el.previousElementSibling.matches('.mobile-quick-links') && el.previousElementSibling.previousElementSibling.matches('.menu-grid')")
+        toggle.press('Space')
+        assert summary.is_visible()
+        assert summary.bounding_box()['y'] > cards.last.bounding_box()['y']
+        assert page.locator('#visitedCount').inner_text() == '0'
+        toggle.press('Enter')
+        assert not summary.is_visible() and advanced.get_attribute('open') is None
         for i in range(6):
             check()
             card = cards.nth(i)
@@ -111,18 +146,23 @@ with sync_playwright() as pw:
                 assert page.get_attribute('.chip', 'aria-pressed') == 'true'
                 page.fill('#ghichuGioAn', 'Draft')
                 page.click('.back-home')
-                assert page.inner_text('#draftCount') == '1'
+                assert not summary.is_visible()
+                assert 'Chưa lưu' in card.inner_text()
+                toggle.click()
+                assert summary.is_visible() and page.inner_text('#draftCount') == '1'
+                toggle.click()
+                assert not summary.is_visible()
                 card.press('Enter')
                 assert page.input_value('#ghichuGioAn') == 'Draft'
                 page.click('#btnSubmit')
                 assert page.is_disabled('#globalSelectNamHoc')
                 assert page.evaluate("document.querySelector('#cshsPage').inert")
                 page.evaluate("requests.bcLuuBaoCao.fail('offline')")
-                assert page.inner_text('#errorCount') == '1'
+                assert page.text_content('#errorCount') == '1'
                 assert page.input_value('#ghichuGioAn') == 'Draft'
                 page.click('#btnSubmit')
                 page.evaluate("requests.bcLuuBaoCao.ok({success:true})")
-                assert page.inner_text('#draftCount') == page.inner_text('#errorCount') == '0'
+                assert page.text_content('#draftCount') == page.text_content('#errorCount') == '0'
                 assert page.get_attribute('.chip', 'aria-pressed') == 'false'
                 assert page.is_enabled('#globalSelectNamHoc')
             if i == 1:
@@ -488,7 +528,11 @@ with sync_playwright() as pw:
             page.click('.back-home')
             assert card.is_visible()
             assert card.evaluate("el => el === document.activeElement")
-        assert page.inner_text('#visitedCount') == '6'
+        assert not summary.is_visible()
+        toggle.click()
+        assert summary.is_visible() and page.inner_text('#visitedCount') == '6'
+        toggle.click()
+        assert not summary.is_visible()
         if width >= 1100:
             # Direct desktop links use the same state and preserve an unsaved report.
             report = sidebar.locator('[aria-controls="cshsPage"]')
@@ -523,7 +567,10 @@ with sync_playwright() as pw:
         page.evaluate("requests.ttLayNgayNghi.ok([{ngay:'2026-10-01',lyDo:'QA stale holiday'}])")
         assert 'QA stale lunch' not in page.text_content('#ttDanhSachNgay')
         assert 'QA stale holiday' not in page.text_content('#ttDanhSachNghi')
-        assert page.inner_text('#visitedCount') == '0'
+        toggle.click()
+        assert summary.is_visible() and page.inner_text('#visitedCount') == '0'
+        toggle.click()
+        assert not summary.is_visible()
         print(width, height, 'passed')
         page.close()
     browser.close()

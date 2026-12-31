@@ -134,6 +134,26 @@
   .menu-card svg { background:var(--mc-soft); stroke:var(--mc-primary-dark); border-radius:10px }
   .menu-card:enabled:hover,.menu-card:active { border-color:var(--mc-primary); background:#f8fbf8 }
   .menu-card small { font-size:15px }
+  .mobile-quick-links { margin-top:24px }
+  .quick-links { border-top:1px solid var(--mc-line); padding-top:12px }
+  .quick-links-title { color:var(--mc-muted); font-size:15px; font-weight:650; margin-bottom:6px }
+  .quick-link {
+    display:flex; align-items:center; justify-content:space-between; gap:12px;
+    min-height:44px; padding:10px 12px; border:1px solid var(--mc-control);
+    border-radius:8px; background:var(--mc-surface); color:var(--mc-primary-dark);
+    font-size:16px; font-weight:650; text-decoration:none;
+  }
+  .quick-link + .quick-link { margin-top:6px }
+  .quick-link:hover { background:var(--mc-soft) }
+  .quick-link-icon { font-size:21px; line-height:1; flex:none }
+  .session-advanced { margin-top:24px }
+  .session-advanced > summary {
+    width:fit-content; max-width:100%; min-height:44px; padding:10px 14px;
+    border:1px solid var(--mc-control); border-radius:8px; background:var(--mc-surface);
+    color:var(--mc-primary-dark); font-size:16px; font-weight:650; cursor:pointer;
+  }
+  .session-advanced > summary:hover { background:var(--mc-soft) }
+  .session-advanced[open] > summary { background:var(--mc-soft); margin-bottom:16px }
   .session-summary div { background:var(--mc-soft); border:1px solid var(--mc-line); color:var(--mc-ink); border-radius:10px; font-size:16px }
   .session-summary div:nth-child(2) { background:#fff2d9; color:#734500 }
   .session-summary div:last-child { background:var(--mc-danger-bg); color:var(--mc-danger) }
@@ -278,6 +298,11 @@
     .sidebar-link:enabled:hover { background:#286449 }
     .sidebar-link[aria-current=page] { background:#d5efda; color:var(--mc-ink); border-left:4px solid var(--mc-brand-orange); padding-left:9px }
     .sidebar-link[aria-current=page] small { color:#734500 }
+    .mobile-quick-links { display:none }
+    .app-sidebar .quick-links { margin-top:18px; border-color:#5d8972; padding-top:12px }
+    .app-sidebar .quick-links-title { color:#d2e8d9; padding-left:12px }
+    .app-sidebar .quick-link { color:#fff; background:transparent; border-color:transparent }
+    .app-sidebar .quick-link:hover { background:#286449 }
     .app-sidebar :focus-visible { outline-color:#f2f8f2 !important }
     .screen-page :is(.bottom-nav,.tt-bottom-nav,.dv-bottom-nav,.ns-nav-bar,.kpi-tabs) {
       position:sticky; top:0; bottom:auto; left:auto; transform:none;
