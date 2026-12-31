@@ -19,6 +19,12 @@ logo_png = base64.b64decode(re.search(r'data:image/png;base64,([A-Za-z0-9+/=]+)'
                               Path('School_Logo.html').read_text())[1], validate=True)
 assert logo_png.startswith(b'\x89PNG\r\n\x1a\n') and len(logo_png) <= 16 * 1024
 html = re.sub(r'<script src=.*?</script>', '', render('Index'))
+assert "<? var cshsAccountLabel = cshsActiveUserEmail_() || 'Không xác định'; ?>" in html
+html = html.replace("<? var cshsAccountLabel = cshsActiveUserEmail_() || 'Không xác định'; ?>", '')
+# Only synthetic email values are rendered by the browser test.
+test_account = 'qa.current.school.account@example.test'
+assert html.count("<?= cshsAccountLabel ?>") == 2
+html = html.replace("<?= cshsAccountLabel ?>", test_account)
 html = re.sub(r'<\? var years.*?</select>',
               '<option value="2627" data-start="2026-09-01" data-end="2027-08-31" '
               'data-date="2026-10-01">2026 – 2027</option></select>', html, flags=re.S)
@@ -65,6 +71,9 @@ with sync_playwright() as pw:
 
         cards = page.locator('.menu-card')
         assert cards.count() == 6
+        assert page.locator('#mainPage .google-account-email').inner_text() == test_account
+        assert page.locator('#mainPage .google-account').is_visible()
+        assert page.locator('.google-account:visible').count() == 1
         sidebar = page.locator('.app-sidebar')
         assert sidebar.is_visible() == (width >= 1100)
         emblem = sidebar.locator('.school-emblem') if width >= 1100 else page.locator('.mobile-emblem')
@@ -118,6 +127,9 @@ with sync_playwright() as pw:
             card = cards.nth(i)
             card.click()
             assert page.inner_text('#moduleName') == card.text_content().strip()
+            assert page.locator('.module-account .google-account-email').inner_text() == test_account
+            assert page.locator('.module-account').is_visible()
+            assert page.locator('.google-account:visible').count() == 1
             module = card.get_attribute('aria-controls')
             assert sidebar.locator('[aria-current="page"]').get_attribute('aria-controls') == module
             if width >= 1100:
@@ -573,4 +585,11 @@ with sync_playwright() as pw:
         assert not summary.is_visible()
         print(width, height, 'passed')
         page.close()
+    # Missing email remains an honest fallback, not a false owner identity.
+    page = browser.new_page(viewport=dict(width=320, height=640))
+    page.set_content(html.replace(test_account, 'Không xác định'))
+    assert page.locator('#mainPage .google-account-email').inner_text() == 'Không xác định'
+    assert page.locator('#mainPage .google-account').is_visible()
+    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.close()
     browser.close()

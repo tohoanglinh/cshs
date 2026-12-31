@@ -126,6 +126,16 @@
   h1 { color:var(--mc-ink); letter-spacing:-.02em }
   h2 { color:var(--mc-ink); font-size:24px; line-height:1.3 }
   .eyebrow,.year label { color:var(--mc-muted); font-size:16px }
+  .home-controls { display:grid; gap:8px; min-width:0; max-width:100%; justify-items:end }
+  .home-controls .year { width:100% }
+  .google-account {
+    min-width:0; max-width:100%; padding:6px 10px; border:1px solid var(--mc-line);
+    border-radius:8px; background:var(--mc-surface); color:var(--mc-ink);
+    font-size:14px; line-height:1.5; overflow-wrap:anywhere;
+  }
+  .google-account-label { color:var(--mc-muted); font-weight:600 }
+  .google-account-email { font-weight:650 }
+
   .year select,.back-home { color:var(--mc-ink); border:1px solid var(--mc-control); border-radius:8px }
   .year select { font-size:17px }
   .screen-page,.user-header-info { max-width:1440px; min-width:0 }
@@ -313,6 +323,10 @@
     #moduleName { order:-1 }
     .back-home { margin-left:auto }
     #moduleStatus { margin-left:0 }
+  }
+  @media(max-width:600px) {
+    .home-controls { width:100%; justify-items:stretch }
+    .module-account { width:100% }
   }
   @media(max-width:1099px) {
     #mainPage { padding-top:8px }
