@@ -78,13 +78,35 @@ with sync_playwright() as pw:
         assert page.evaluate("getComputedStyle(document.body).color") == 'rgb(25, 46, 37)'
         assert page.evaluate("""[...document.querySelectorAll('input,textarea,select')]
             .every(el => el.type === 'hidden' || el.labels.length || el.ariaLabel)""")
+        # The same external shortcut is available in the sidebar on desktop
+        # and above Advanced on smaller screens. It never navigates CSHS away.
+        links = page.locator('.quick-link')
+        assert links.count() == 2
+        eco_url = 'https://eco.ngoisaohanoi.edu.vn/core_auth/login/?url=/hr'
+        for link in links.all():
+            assert link.get_attribute('href') == eco_url
+            assert link.get_attribute('target') == '_blank'
+            assert set(link.get_attribute('rel').split()) == {'noopener', 'noreferrer'}
+        visible_link = (sidebar if width >= 1100 else page.locator('.mobile-quick-links')).locator('.quick-link')
+        assert visible_link.is_visible() and visible_link.bounding_box()['height'] >= 44
+        assert page.locator('.quick-link:visible').count() == 1
+        before = page.url
+        # Mock the external destination so no actual ECO session or data is accessed.
+        page.context.route(eco_url, lambda route: route.fulfill(body='<h1>QA external link</h1>', content_type='text/html'))
+        with page.expect_popup() as popup_info:
+            visible_link.click()
+        popup = popup_info.value
+        popup.wait_for_load_state('domcontentloaded')
+        assert popup.url == eco_url and popup.locator('h1').inner_text() == 'QA external link'
+        assert page.url == before and page.locator('#mainPage').is_visible()
+        popup.close()
         # Session diagnostics are after the primary cards and initially collapsed.
         advanced = page.locator('#sessionAdvanced')
         toggle = advanced.locator('summary')
         summary = advanced.locator('.session-summary')
         assert toggle.is_visible() and toggle.bounding_box()['height'] >= 44
         assert not summary.is_visible()
-        assert advanced.evaluate("el => el.previousElementSibling.matches('.menu-grid')")
+        assert advanced.evaluate("el => el.previousElementSibling.matches('.mobile-quick-links') && el.previousElementSibling.previousElementSibling.matches('.menu-grid')")
         toggle.press('Space')
         assert summary.is_visible()
         assert summary.bounding_box()['y'] > cards.last.bounding_box()['y']
