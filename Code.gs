@@ -12,3 +12,14 @@ function doGet() {
 function include(filename) {
   return HtmlService.createTemplateFromFile(filename).evaluate().getContent();
 }
+
+// Display only the active account. The effective user can be the script owner,
+// so never substitute it when Google withholds the active user's email.
+function cshsActiveUserEmail_() {
+  try {
+    var email = Session.getActiveUser().getEmail();
+    return typeof email === 'string' ? email.trim() : '';
+  } catch (e) {
+    return '';
+  }
+}

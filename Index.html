@@ -7,6 +7,7 @@
 
 </head>
 <body>
+  <? var cshsAccountLabel = cshsActiveUserEmail_() || 'Không xác định'; ?>
   <aside class="app-sidebar" aria-label="Các phân hệ CSHS">
     <button type="button" class="sidebar-brand" onclick="veTrangChu()" aria-label="CSHS Ngôi Sao Hà Nội – về trang chủ">
       <span class="school-emblem" role="img" aria-label="Logo Ngôi Sao Hà Nội"></span>
@@ -20,6 +21,7 @@
     <button class="back-home" onclick="veTrangChu()">← Trang chủ</button>
     <strong id="moduleName"></strong>
     <span id="moduleYear"></span>
+    <span class="google-account module-account"><span class="google-account-label">Tài khoản Google:</span> <span class="google-account-email"><?= cshsAccountLabel ?></span></span>
     <span id="moduleStatus" role="status" aria-live="polite"></span>
   </div>
 
@@ -34,7 +36,9 @@
           <h1>Hệ thống quản lý CSHS</h1>
         </div>
       </div>
-      <div class="year">
+      <div class="home-controls">
+        <div class="google-account"><span class="google-account-label">Tài khoản Google:</span> <span class="google-account-email"><?= cshsAccountLabel ?></span></div>
+        <div class="year">
         <label for="globalSelectNamHoc">Năm học</label>
         <select id="globalSelectNamHoc">
           <? var years = schoolYears_(); years.forEach(function(y) { ?>
@@ -42,6 +46,7 @@
           <? }); ?>
         </select>
         <? if (!years.length) { ?><p>Chưa cấu hình năm học trong Script Properties.</p><? } ?>
+        </div>
       </div>
 
     </header>
